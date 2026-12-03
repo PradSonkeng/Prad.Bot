@@ -4,9 +4,14 @@ auth_info_baileys/
 logs/
 temp/
 out/
+<<<<<<< HEAD
 CLAUDE.md
 
 
+=======
+.claude
+CLAUDE.md
+>>>>>>> 28f8a4732defad374a0703958b592c1d31627c27
 
 # Node
 node_modules/

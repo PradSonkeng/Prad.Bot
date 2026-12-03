@@ -3,6 +3,7 @@
 const { isGroupAdmin, isBotAdmin } = require('../../middlewares/adminCheck');
 const { sendText } = require('../../utils/messageUtils');
 const Group = require('../../database/models/Group');
+const { invalidateMuted } = require('../../utils/groupCache');
 
 function cleanJid(jid) {
   if (!jid) return '';
@@ -44,6 +45,7 @@ module.exports = {
         $set: { updatedAt: Date.now() },
       }
     );
+    invalidateMuted(jid);
 
     await sock.sendMessage(jid, {
       text: `🔊 @${target.split('@')[0]} a été *débloqué*.\nIl peut à nouveau écrire dans le groupe.`,

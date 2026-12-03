@@ -20,15 +20,16 @@ const TRIGGER_EMOJI = process.env.VIEW_ONCE_EMOJI || '❇️';
 const CACHE_MAX = 500;
 const messageCache = new Map();
 
-function cacheKey(key) {
+// Clé préfixée par la session : une session ne voit jamais le cache d'une autre
+function cacheKey(key, sessionId) {
   if (!key) return null;
-  return (key.remoteJid || '') + '_' + (key.id || '');
+  return (sessionId || 'default') + '|' + (key.remoteJid || '') + '_' + (key.id || '');
 }
 
-function putCache(msg) {
+function putCache(msg, sessionId) {
   try {
     if (!msg?.key?.id) return;
-    const k = cacheKey(msg.key);
+    const k = cacheKey(msg.key, sessionId);
     if (!k) return;
 
     const m = msg.message;
@@ -56,8 +57,8 @@ function putCache(msg) {
   } catch (_) {}
 }
 
-function getCached(key) {
-  return messageCache.get(cacheKey(key)) || null;
+function getCached(key, sessionId) {
+  return messageCache.get(cacheKey(key, sessionId)) || null;
 }
 
 function unwrapMessage(msg) {
@@ -102,7 +103,7 @@ function normalizeEmoji(text) {
 function registerViewOnceReact(sock) {
   sock.ev.on('messages.upsert', async ({ messages }) => {
     for (const msg of messages) {
-      putCache(msg);
+      putCache(msg, sock.sessionId);
 
       const react = msg.message?.reactionMessage;
       if (react) {
@@ -131,7 +132,7 @@ function registerViewOnceReact(sock) {
     }
   });
 
-  logger.info('viewOnceReact: emoji déclencheur = ' + TRIGGER_EMOJI);
+  logger.debug('viewOnceReact: emoji déclencheur = ' + TRIGGER_EMOJI);
 }
 
 async function handleReaction(sock, item) {
@@ -177,7 +178,7 @@ async function handleReaction(sock, item) {
 
   privateJid = privateJid.replace(/:\d+@/, '@');
 
-  const cached = getCached(key);
+  const cached = getCached(key, sock.sessionId);
   if (!cached) {
     logger.info('[viewOnceReact] message non trouvé en cache');
     return;

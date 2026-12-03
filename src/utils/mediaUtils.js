@@ -1,6 +1,12 @@
 'use strict';
 
-const sharp   = require('sharp');
+// Chargement paresseux : si le module natif sharp est absent / cassé,
+// seules les fonctions d'image échouent (pas le démarrage des sessions).
+let _sharp = null;
+function sharp(...args) {
+  if (!_sharp) _sharp = require('sharp');
+  return _sharp(...args);
+}
 const path    = require('path');
 const fs      = require('fs');
 const { paths } = require('../config/config');

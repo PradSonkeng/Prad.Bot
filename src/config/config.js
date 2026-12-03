@@ -8,7 +8,7 @@ module.exports = {
     owner:   process.env.OWNER_NUMBER || '',
   },
   db: {
-    uri: process.env.MONGO_URI || 'mongodb+srv://user:pass@cluster.mongodb.net/whatsapp_bot',
+    uri: process.env.MONGO_URI || '',
   },
   rateLimit: {
     max:    parseInt(process.env.RATE_LIMIT_MAX)    || 10,

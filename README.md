@@ -99,9 +99,11 @@ Le bot gère **deux types de sessions** :
 
 ### Persistance navigateur
 
-- Le `sessionId` est stocké en **localStorage** (`prad_user_session`)
+- Le `sessionId` et un **jeton privé** sont stockés en **localStorage** (`prad_user_session`, `prad_user_token`)
+- Seul ce navigateur peut voir le QR, demander un code ou supprimer la session (le serveur ne garde qu'une empreinte SHA-256 du jeton)
 - Même appareil / même navigateur → reprise de la même session au refresh
 - **Autre appareil** → nouvelle session possible (localStorage isolé)
+- Un QR non scanné passe en **veille** après quelques minutes (bouton « Générer un QR » pour recommencer) ; une session jamais liée est supprimée après 15 min
 
 ---
 
@@ -144,6 +146,25 @@ Affichées dans le tableau admin (total + top 3 des commandes).
 
 | Page | URL | Accès |
 |------|-----|--------|
+| Session bot (main) | `/` | Statut public ; **relier** le bot (QR / code) exige `ADMIN_SECRET` |
+| Connexion utilisateur | `/user` | Public (jeton privé par navigateur) |
+| Panneau admin | `/admin` | Secret `ADMIN_SECRET` |
+| Santé (health check) | `/health` | Public (JSON) |
+
+API admin (en-tête `x-admin-secret` uniquement — 10 échecs par IP ⇒ blocage 15 min) :
+
+- `GET  /admin/api/main/status` — statut + QR de la session principale
+- `POST /admin/api/main/wake` — régénérer un QR (session en veille)
+- `POST /admin/api/main/pairing` — `{ phone }` code de pairing
+- `POST /admin/api/main/reset` — effacer et recréer la session principale
+- `GET  /admin/api/sessions` — liste détaillée
+- `GET  /admin/api/stats` — agrégats (+ RAM, commandes en cours)
+- `POST /admin/api/session/active` — `{ sessionId, active }`
+- `POST /admin/api/session/remove` — `{ sessionId }`
+
+API user (en-tête `x-session-token`) : `POST /user/create`, `POST /user/resume`, `GET /user/status/:sessionId`, `POST /user/wake`, `POST /user/pairing`, `POST /user/remove`.
+
+------|-----|--------|
 | Session bot (main) | `/` | Public |
 | Connexion utilisateur | `/user` | Public |
 | Panneau admin | `/admin` | Secret `ADMIN_SECRET` |
@@ -286,11 +307,25 @@ module.exports = {
 };
 ```
 
+Options facultatives, appliquées automatiquement par le bot :
+
+```js
+  groupOnly:   true,   // refusée hors groupe
+  privateOnly: true,   // refusée en groupe
+  ownerOnly:   true,   // réservée au propriétaire (OWNER_NUMBER / compte de la session)
+  heavy:       true,   // traitement lourd → file limitée (défaut pour category 'media')
+  cooldown:    10,     // secondes entre deux utilisations par personne
+  timeout:     120,    // secondes avant de prévenir l'utilisateur
+  hidden:      true,   // absente de ||help
+```
+
 ```
 ✅ Sauvegardez le fichier
 ✅ Le bot la charge automatiquement au prochain démarrage
 ✅ Elle apparaît dans ||help automatiquement
-✅ Aucun autre fichier à modifier
+✅ Une erreur, un nom déjà pris ou un fichier cassé n'empêche pas le bot de démarrer
+✅ Une commande qui plante ou bloque ne gêne ni les autres commandes ni les sessions
+✅ Préfixez le fichier par _ pour la désactiver (ex. _test.js)
 ```
 
 ---
