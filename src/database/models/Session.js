@@ -7,7 +7,6 @@ const SessionSchema = new mongoose.Schema({
     type: String,
     required: true,
     unique: true,
-    index: true,
   },
   // 'main' = numéro du bot | 'user' = compte utilisateur lambda
   type: {
@@ -26,9 +25,20 @@ const SessionSchema = new mongoose.Schema({
     type: String,
     default: null,
   },
-  // Credentials + keys Baileys
+  // Credentials Baileys (JSON BufferJSON). Les clés Signal sont dans SessionKey.
+  creds: {
+    type: String,
+    default: null,
+  },
+  // ANCIEN format (creds + toutes les clés dans un seul objet).
+  // Lu une seule fois pour migration puis supprimé.
   data: {
     type: mongoose.Schema.Types.Mixed,
+    default: undefined,
+  },
+  // SHA-256 du jeton propriétaire (sessions user) — le jeton brut n'est jamais stocké
+  tokenHash: {
+    type: String,
     default: null,
   },
   // true si le compte a terminé le pairing
@@ -54,6 +64,8 @@ const SessionSchema = new mongoose.Schema({
 }, {
   versionKey: false,
 });
+
+SessionSchema.index({ type: 1, registered: 1, active: 1 });
 
 SessionSchema.pre('save', function (next) {
   this.updatedAt = Date.now();

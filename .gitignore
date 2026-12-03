@@ -3,6 +3,9 @@
 auth_info_baileys/
 logs/
 temp/
+out/
+.claude
+CLAUDE.md
 
 # Node
 node_modules/
