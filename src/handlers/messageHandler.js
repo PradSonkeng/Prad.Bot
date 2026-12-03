@@ -1,91 +1,94 @@
 'use strict';
 
-const { getMessageText, getMessageType } = require('../utils/messageUtils');
-const { isRateLimited }                  = require('../middlewares/rateLimit');
-const commandRegistry                    = require('../commands/index');
-const { bot }                            = require('../config/config');
-const logger                             = require('../utils/logger');
-const Group                              = require('../database/models/Group');
-const Session                            = require('../database/models/Session');
+const NodeCache = require('node-cache');
+const { getMessageText }  = require('../utils/messageUtils');
+const { isRateLimited }   = require('../middlewares/rateLimit');
+const commandRegistry     = require('../commands/index');
+const { runCommand }      = require('./commandRunner');
+const { bot }             = require('../config/config');
+const logger              = require('../utils/logger');
+const { getMuted, cleanJid } = require('../utils/groupCache');
 
-function cleanJid(jid) {
-  if (!jid) return '';
-  return jid.replace(/:\d+@/, '@');
+// Messages déjà traités (WhatsApp peut renvoyer un message après reconnexion)
+const seen = new NodeCache({ stdTTL: 600, checkperiod: 120, useClones: false, maxKeys: 20000 });
+
+// Commandes plus vieilles que ça ignorées (rattrapage après une coupure)
+const MAX_COMMAND_AGE_MS = 5 * 60 * 1000;
+
+function toMillis(ts) {
+  if (!ts) return 0;
+  const n = typeof ts === 'object' && typeof ts.toNumber === 'function' ? ts.toNumber() : Number(ts);
+  return Number.isFinite(n) ? n * 1000 : 0;
+}
+
+function alreadySeen(sessionId, id) {
+  if (!id) return false;
+  const key = (sessionId || 'default') + '|' + id;
+  if (seen.has(key)) return true;
+  try { seen.set(key, 1); } catch (_) { /* cache plein : on laisse passer */ }
+  return false;
 }
 
 /**
- * Point d'entrée principal pour chaque message reçu.
- * Gère le routage vers la bonne commande de façon non-bloquante.
+ * Point d'entrée pour chaque message reçu (toutes sessions).
+ * Ne rejette jamais ; l'exécution des commandes est déléguée au runner.
  */
 async function handleMessage(sock, msg) {
   try {
+    const m = msg && msg.message;
+    const jid = msg && msg.key && msg.key.remoteJid;
+    if (!m || !jid) return;
+    if (jid === 'status@broadcast' || jid.endsWith('@newsletter') || jid.endsWith('@broadcast')) return;
+    if (m.protocolMessage || m.reactionMessage) return;
+    if (alreadySeen(sock.sessionId, msg.key.id)) return;
 
-    const jid  = msg.key.remoteJid;
-    const from = msg.key.participant || jid;  // expéditeur réel (groupe ou privé)
-    const text = getMessageText(msg).trim();
-    const type = getMessageType(msg);
-    
-    // Mute : supprimer les messages des membres bloqués
-    if (jid.endsWith('@g.us') && from) {
+    const isGroup = jid.endsWith('@g.us');
+    // Expéditeur réel : participant en groupe, soi-même si message envoyé depuis le téléphone du compte
+    const from = msg.key.participant ||
+      (msg.key.fromMe && sock.user ? cleanJid(sock.user.id) : jid);
+
+    // Membres "mute" : suppression du message (cache mémoire, pas de requête Mongo par message)
+    if (isGroup && !msg.key.fromMe) {
       try {
-        const group = await Group.findOne({ groupId: jid }).select('muted').lean();
-        if (group?.muted?.length) {
-          const fromClean = cleanJid(from);
-          const isMuted = group.muted.some(m => cleanJid(m) === fromClean);
-          if (isMuted) {
-            await sock.sendMessage(jid, { delete: msg.key });
-            return;
-          }
+        const muted = await getMuted(jid);
+        if (muted.size && muted.has(cleanJid(from))) {
+          await sock.sendMessage(jid, { delete: msg.key }).catch(() => {});
+          return;
         }
-      } catch (e) {
-        // ignore
-      }
+      } catch (_) { /* Mongo indisponible : on ne bloque pas */ }
     }
 
-    if (!text && type === 'conversation') return;
+    const text = getMessageText(msg).trim();
+    if (!text || !text.startsWith(bot.prefix)) return;
 
-    // Anti-flood
-    if (isRateLimited(from)) return;
-
-    // Vérification du préfixe
-    if (!text.startsWith(bot.prefix)) return;
+    const ts = toMillis(msg.messageTimestamp);
+    if (ts && Date.now() - ts > MAX_COMMAND_AGE_MS) return;
 
     const [rawCmd, ...args] = text.slice(bot.prefix.length).trim().split(/\s+/);
+    if (!rawCmd) return;
     const commandName = rawCmd.toLowerCase();
-
     const command = commandRegistry.get(commandName);
     if (!command) return;
 
-    logger.info(`[CMD] ${from} → ${bot.prefix}${commandName} ${args.join(' ')}`);
-    console.log(`[CMD] ${from} → ${bot.prefix}${commandName} ${args.join(' ')}`);
-    
-    // Persistance : activité + stats session user
-    if (sock.sessionId && sock.sessionType === 'user') {
-      const cmdKey = `stats.commandsByName.${commandName}`;
-      Session.updateOne(
-        { sessionId: sock.sessionId },
-        {
-          $set: {
-            lastSeen: new Date(),
-            'stats.lastCommand': commandName,
-            'stats.lastCommandAt': new Date(),
-          },
-          $inc: {
-            'stats.commandCount': 1,
-            [cmdKey]: 1,
-          },
-        }
-      ).catch(() => {});
-    }
+    // Anti-flood par session et par expéditeur
+    if (isRateLimited((sock.sessionId || 'default') + ':' + cleanJid(from))) return;
 
-    // Exécution non-bloquante avec gestion d'erreur par commande
-    command.execute({ sock, msg, jid, from, args, text }).catch(err => {
-      logger.error(`Erreur commande [${commandName}]:`, err.message);
-      console.log(`Erreur commande [${commandName}]:`, err.message);
-    });
+    logger.info(`[CMD] [${sock.sessionId}] ${from} → ${bot.prefix}${commandName}${args.length ? ' ' + args.join(' ').slice(0, 100) : ''}`);
 
+    runCommand(command, {
+      sock,
+      msg,
+      jid,
+      from,
+      args,
+      text,
+      command: commandName,
+      sessionId: sock.sessionId,
+      sessionType: sock.sessionType,
+      prefix: bot.prefix,
+    }).catch(err => logger.error('[CMD] runner : ' + err.message));
   } catch (err) {
-    logger.error('handleMessage fatal:', err.message);
+    logger.error('handleMessage : ' + err.message);
   }
 }
 

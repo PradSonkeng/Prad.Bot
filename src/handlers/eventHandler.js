@@ -7,7 +7,36 @@ const logger = require('../utils/logger');
 const { bot } = require('../config/config');
 const { savedeleted } = require('../commands/general/reset');
 
-const msgCache = new Map(); // cache des 100 derniers messages
+const msgCache = new Map(); // cache des 200 derniers messages
+
+/**
+ * Enregistre les contacts en UNE écriture groupée (bulkWrite) au lieu d'une
+ * requête par contact : la synchro initiale peut en envoyer des centaines.
+ */
+async function upsertContacts(contacts, source) {
+  try {
+    const now = Date.now();
+    const ops = (contacts || [])
+      .filter(c => c && c.id)
+      .map(c => {
+        const name = c.notify || c.name;
+        const $set = { lastSeen: now };
+        if (name) $set.pushName = name; // une mise à jour partielle n'efface pas le nom connu
+        return {
+          updateOne: {
+            filter: { jid: c.id },
+            update: { $set, $setOnInsert: { jid: c.id, createdAt: now } },
+            upsert: true,
+          },
+        };
+      });
+    for (let i = 0; i < ops.length; i += 500) {
+      await User.bulkWrite(ops.slice(i, i + 500), { ordered: false });
+    }
+  } catch (err) {
+    logger.error('[' + source + '] Erreur : ' + err.message);
+  }
+}
 
 /**
  * Enregistre tous les listeners d'événements WhatsApp non-messages.
@@ -166,7 +195,7 @@ function registerEventHandlers(sock) {
           },
           { upsert: true }
         );
-        logger.info(`[GROUP UPSERT] ${group.id} — "${group.subject}"`);
+        logger.debug(`[GROUP UPSERT] ${group.id} — "${group.subject}"`);
       } catch (err) {
         logger.error('[groups.upsert] Erreur :', err.message);
       }
@@ -176,51 +205,12 @@ function registerEventHandlers(sock) {
   // ═══════════════════════════════════════════════════════════════════════════
   // 4. MISE À JOUR DES CONTACTS
   // ═══════════════════════════════════════════════════════════════════════════
-  sock.ev.on('contacts.update', async (contacts) => {
-    for (const contact of contacts) {
-      try {
-        if (!contact.id) continue;
-        await User.findOneAndUpdate(
-          { jid: contact.id },
-          {
-            $set: {
-              pushName:  contact.notify || contact.name || '',
-              lastSeen:  Date.now(),
-              updatedAt: Date.now(),
-            },
-            $setOnInsert: { createdAt: Date.now() },
-          },
-          { upsert: true }
-        );
-      } catch (err) {
-        logger.error('[contacts.update] Erreur :', err.message);
-      }
-    }
-  });
+  sock.ev.on('contacts.update', (contacts) => upsertContacts(contacts, 'contacts.update'));
 
   // ═══════════════════════════════════════════════════════════════════════════
   // 5. CONTACTS INSÉRÉS (premier contact / sync initiale)
   // ═══════════════════════════════════════════════════════════════════════════
-  sock.ev.on('contacts.upsert', async (contacts) => {
-    for (const contact of contacts) {
-      try {
-        await User.findOneAndUpdate(
-          { jid: contact.id },
-          {
-            $setOnInsert: { jid: contact.id, createdAt: Date.now() },
-            $set: {
-              pushName:  contact.notify || contact.name || '',
-              lastSeen:  Date.now(),
-              updatedAt: Date.now(),
-            },
-          },
-          { upsert: true }
-        );
-      } catch (err) {
-        logger.error('[contacts.upsert] Erreur :', err.message);
-      }
-    }
-  });
+  sock.ev.on('contacts.upsert', (contacts) => upsertContacts(contacts, 'contacts.upsert'));
 
   // ═══════════════════════════════════════════════════════════════════════════
   // 6. PRÉSENCE (en ligne / en train d'écrire / dernier vu)
@@ -342,7 +332,7 @@ function registerEventHandlers(sock) {
         const status = update.update?.status;
         // 3 = DELIVERED, 4 = READ — utile pour tracker les lectures
         if (status === 4) {
-          logger.info(`[MSG READ] Message lu dans ${update.key.remoteJid}`);
+          logger.debug(`[MSG READ] Message lu dans ${update.key.remoteJid}`);
         }
       } catch (err) {
         logger.error('[messages.update] Erreur :', err.message);
@@ -352,7 +342,7 @@ function registerEventHandlers(sock) {
 
   
 
-  logger.info('✅ EventHandler : tous les listeners enregistrés.');
+  logger.debug('✅ EventHandler : tous les listeners enregistrés.');
 }
 
 module.exports = { registerEventHandlers };

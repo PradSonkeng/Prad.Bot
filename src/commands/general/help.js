@@ -14,11 +14,9 @@ module.exports = {
     const registry = require('../index');
 
     const categories = {};
-    const seen       = new Set();
 
-    for (const [, cmd] of registry) {
-      if (seen.has(cmd.name)) continue;
-      seen.add(cmd.name);
+    for (const cmd of registry.list()) {
+      if (cmd.hidden) continue;
       const cat = cmd.category || 'general';
       if (!categories[cat]) categories[cat] = [];
       categories[cat].push(cmd);

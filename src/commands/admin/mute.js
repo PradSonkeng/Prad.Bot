@@ -3,6 +3,7 @@
 const { isGroupAdmin, isBotAdmin } = require('../../middlewares/adminCheck');
 const { sendText } = require('../../utils/messageUtils');
 const Group = require('../../database/models/Group');
+const { invalidateMuted } = require('../../utils/groupCache');
 
 function cleanJid(jid) {
   if (!jid) return '';
@@ -52,6 +53,7 @@ module.exports = {
       },
       { upsert: true }
     );
+    invalidateMuted(jid);
 
     await sock.sendMessage(jid, {
       text: `🔇 @${target.split('@')[0]} a été *bloqué* dans ce groupe.\nSes messages seront automatiquement supprimés.\n\nPour débloquer : \`||unmute @membre\``,

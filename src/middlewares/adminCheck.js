@@ -2,6 +2,7 @@
 
 const Admin  = require('../database/models/Admin');
 const logger = require('../utils/logger');
+const { getGroupMetadata } = require('../utils/groupCache');
 
 /**
  * Nettoie un JID : supprime le :XX avant @
@@ -14,7 +15,7 @@ function cleanJid(jid) {
 
 async function isGroupAdmin(sock, jid, groupId) {
   try {
-    const meta     = await sock.groupMetadata(groupId);
+    const meta     = await getGroupMetadata(sock, groupId);
     const cleanJid_ = cleanJid(jid);
 
     const waAdmins = meta.participants.filter(
@@ -40,7 +41,7 @@ async function isGroupAdmin(sock, jid, groupId) {
 
 async function isBotAdmin(sock, groupId) {
   try {
-    const meta       = await sock.groupMetadata(groupId);
+    const meta       = await getGroupMetadata(sock, groupId);
     const botLidClean = cleanJid(sock.user.lid);  // "196211957055694@lid"
     const botJidClean = cleanJid(sock.user.id);   // "237672039320@s.whatsapp.net"
 
@@ -59,7 +60,7 @@ async function isBotAdmin(sock, groupId) {
     const isAdmin = botParticipant.admin === 'admin' ||
                     botParticipant.admin === 'superadmin';
 
-    logger.info('isBotAdmin: ' + botParticipant.id + ' → admin=' + isAdmin);
+    logger.debug('isBotAdmin: ' + botParticipant.id + ' → admin=' + isAdmin);
     return isAdmin;
 
   } catch (err) {
