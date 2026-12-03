@@ -3,3 +3,5 @@ auth_info_baileys/
 logs/
 temp/
 .env
+out/
+CLAUDE.md
