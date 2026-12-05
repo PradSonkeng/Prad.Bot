@@ -333,6 +333,48 @@ Mentionne tous les membres du groupe avec un message.
 
 ---
 
+#### `||antilien`
+**Aliases :** `||antilink` `||antiliens`
+
+Interdit l'envoi de liens aux membres du groupe. Les admins peuvent toujours en envoyer.
+
+```
+||antilien on 5        → active avec 5 avertissements (choix : 3, 5 ou 7 ; 3 par défaut)
+||antilien off         → désactive et efface les avertissements
+||antilien reset @membre → efface les avertissements d'un membre
+||antilien             → affiche l'état actuel
+```
+
+Quand un membre envoie un lien (texte, légende de photo/vidéo/document, ou message modifié pour y ajouter un lien) :
+```
+1. Le message est supprimé
+2. Le membre reçoit un avertissement : ⚠️ Avertissement 1/5
+3. Au dernier avertissement (5/5), il est prévenu que la prochaine fois sera la dernière
+4. À l'infraction suivante, il est retiré du groupe
+```
+
+> ⚠️ Le bot doit être admin du groupe.
+
+---
+
+#### `||antistatus`
+**Aliases :** `||antistory` `||antistatut`
+
+Interdit aux membres de publier des statuts (stories) dans le groupe, ou de mentionner le groupe dans leur statut. Les admins ne sont pas concernés.
+
+```
+||antistatus on 3        → active avec 3 avertissements (choix : 3, 5 ou 7)
+||antistatus off         → désactive et efface les avertissements
+||antistatus reset @membre → efface les avertissements d'un membre
+||antistatus             → affiche l'état actuel
+```
+
+Même fonctionnement que `||antilien` : suppression, avertissements, puis retrait du groupe.
+
+> ⚠️ Le bot doit être admin du groupe.
+
+---
+
 ## ❓ Questions fréquentes
 
 **Q : Le bot ne répond pas, que faire ?**

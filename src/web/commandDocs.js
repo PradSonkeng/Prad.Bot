@@ -174,4 +174,18 @@ module.exports = {
     where: 'groupe', who: 'admins',
     chat: [['toi', '{p}unmute @Spammeur'], ['bot', '🔊 @Spammeur a été débloqué.']],
   },
+  antilien: {
+    usage: ['{p}antilien on 3|5|7', '{p}antilien off', '{p}antilien reset @membre', '{p}antilien'],
+    how: 'Interdit les liens aux membres. Chaque lien est supprimé et vaut un avertissement ; après le nombre choisi d\'avertissements (3, 5 ou 7), l\'infraction suivante retire le membre du groupe.',
+    where: 'groupe', who: 'admins', botAdmin: true,
+    chat: [['toi', '{p}antilien on 5'], ['bot', '🛡️ Anti-lien activé. Après 5 avertissements, l\'infraction suivante entraîne le retrait du groupe.']],
+    notes: ['Les admins peuvent toujours envoyer des liens.', '{p}antilien off efface aussi les avertissements en cours.'],
+  },
+  antistatus: {
+    usage: ['{p}antistatus on 3|5|7', '{p}antistatus off', '{p}antistatus reset @membre', '{p}antistatus'],
+    how: 'Interdit aux membres de publier des statuts (stories) de groupe ou de mentionner le groupe dans leur statut. Même fonctionnement que l\'anti-lien : suppression, avertissements, puis retrait.',
+    where: 'groupe', who: 'admins', botAdmin: true,
+    chat: [['toi', '{p}antistatus on 3'], ['bot', '🛡️ Anti-statut activé. Après 3 avertissements, l\'infraction suivante entraîne le retrait du groupe.']],
+    notes: ['Les admins ne sont pas concernés.'],
+  },
 };

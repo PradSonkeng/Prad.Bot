@@ -201,6 +201,8 @@ Préfixe par défaut : **`||`**. Voici quelque commande du bot WhatsApp
 | `\|\|add` | `ajouter` | Ajoute un membre dans le groupe |
 | `\|\|det` | `kick` | Retire un membre du groupe |
 | `\|\|all` | `tagall` | Mentionne tous les membres |
+| `\|\|antilien` | `antilink` | Interdit les liens aux membres : `on 3\|5\|7`, `off`, `reset @membre` |
+| `\|\|antistatus` | `antistory`, `antistatut` | Interdit les statuts de groupe aux membres : `on 3\|5\|7`, `off`, `reset @membre` |
 
 ### 🎬 Médias — Disponibles partout
 
@@ -228,6 +230,10 @@ Préfixe par défaut : **`||`**. Voici quelque commande du bot WhatsApp
 
 # Mentionner tout le groupe
 → ||all Réunion dans 5 minutes !
+
+# Interdire les liens (5 avertissements avant le retrait)
+→ ||antilien on 5
+→ ||antilien off
 ```
 
 ---
