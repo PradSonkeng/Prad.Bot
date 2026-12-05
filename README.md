@@ -208,7 +208,8 @@ Préfixe par défaut : **`||`**. Voici quelque commande du bot WhatsApp
 |----------|---------|-------------|
 | `\|\|stick` | `sticker`, `s` | Convertit photo/vidéo en sticker |
 | `\|\|unstick` | `toimage` | Convertit sticker en image (vidéo si animé) |
-| `\|\|extract` | `save` | Extrait un média en vue unique |
+| `\|\|extract` | `save` | Extrait une vue unique (photo/vidéo/audio) dans la discussion — à faire avant de l'ouvrir |
+| Réaction ❇️ | — | Extraction **discrète** : la vue unique est envoyée en privé à celui qui a réagi |
 
 ### 💡 Exemples d'utilisation
 
@@ -218,8 +219,9 @@ Préfixe par défaut : **`||`**. Voici quelque commande du bot WhatsApp
 → Répondez-y avec : ||stick
 
 # Extraire une vue unique
-→ Recevez un média en vue unique
-→ Répondez avec : ||extract
+→ Recevez un média en vue unique (ne l'ouvrez pas)
+→ Répondez avec : ||extract        (visible par tous)
+→ ou réagissez avec ❇️             (reçue en privé, rien dans le chat)
 
 # Photo de profil d'un membre
 → ||pp @membre

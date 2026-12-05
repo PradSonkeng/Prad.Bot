@@ -354,7 +354,7 @@ function connectPage(mode) {
   const feats = [
     ['users', 'Gestion de groupe', 'Ajouter, retirer, nommer un admin, fermer le groupe ou faire taire celui qui spamme. Pour la plupart de ces actions, le bot doit être admin du groupe.'],
     ['image', 'Stickers', 'Une photo devient un sticker, une courte vidéo un sticker animé. Et dans l\'autre sens, un sticker redevient une image.'],
-    ['eye', 'Vues uniques', 'Une photo envoyée en vue unique ? <code>' + p + 'extract</code> la renvoie en normal. Ou réagis avec ' + esc(VIEW_ONCE_EMOJI) + ' et tu la reçois en privé, sans rien laisser dans le chat.'],
+    ['eye', 'Vues uniques', 'Une photo envoyée en vue unique ? <code>' + p + 'extract</code> la renvoie en normal dans la discussion. Ou réagis avec ' + esc(VIEW_ONCE_EMOJI) + ' et tu es le seul à la recevoir, en privé. À faire avant de l\'ouvrir.'],
     ['download', 'Téléchargements', 'Colle un lien YouTube, TikTok, Instagram ou Facebook : tu récupères la vidéo, ou juste l\'audio en MP3.'],
   ].map(([ic, t, d]) => '<div class="feat"><div class="ic">' + icon(ic, 19) + '</div><h3>' + t + '</h3><p>' + d + '</p></div>').join('');
 

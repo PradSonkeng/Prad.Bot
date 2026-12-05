@@ -185,16 +185,42 @@ Méthode :
 #### `||extract`
 **Aliases :** `||save` `||extraire`
 
-Extrait un média envoyé en **vue unique** (photo, vidéo ou audio).
+Extrait un média envoyé en **vue unique** (photo, vidéo ou audio / note vocale).
 
 ```
 Méthode :
-1. Recevez un média en vue unique 👁️
+1. Recevez un média en vue unique 👁️ — NE L'OUVREZ PAS
 2. Répondez à ce message avec : ||extract
-3. Le bot vous renvoie le média en haute résolution ✅
+3. Le bot vous renvoie le média ✅
 ```
 
+> ⚠️ Dès qu'une vue unique est **ouverte** sur le téléphone, WhatsApp efface sa clé :
+> elle n'est alors plus récupérable. Répondez-y toujours *avant* de l'ouvrir.
+>
 > 💡 Fonctionne aussi sur les médias normaux.
+>
+> Le média extrait est **visible par tous** les membres de la discussion.
+> Pour une extraction discrète, utilisez la réaction ❇️ ci-dessous.
+
+---
+
+#### Réaction ❇️ — extraction discrète d'une vue unique
+
+Réagissez avec **❇️** à une vue unique (photo, vidéo ou audio) : le média vous est
+envoyé **en privé**, lisible normalement. Rien n'est envoyé dans la discussion d'origine.
+
+```
+Méthode :
+1. Recevez un média en vue unique 👁️ — NE L'OUVREZ PAS
+2. Appuyez longuement dessus et réagissez avec ❇️
+3. Le média arrive :
+   • dans votre discussion « Moi » si c'est vous qui avez réagi ;
+   • dans la discussion privée avec le bot pour un autre participant.
+```
+
+> ⚠️ La réaction reste visible dans la discussion (comme toute réaction WhatsApp),
+> mais le média n'est envoyé qu'à la personne qui a réagi.
+> L'emoji se change avec la variable `VIEW_ONCE_EMOJI`.
 
 ---
 

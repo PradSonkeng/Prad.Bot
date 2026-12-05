@@ -79,12 +79,13 @@ module.exports = {
   },
   extract: {
     usage: ['{p}extract (en réponse à une vue unique)'],
-    how: 'Réponds à une photo, une vidéo ou un vocal en vue unique : le bot le renvoie en version normale, que tu peux garder.',
+    how: 'Réponds à une photo, une vidéo ou un vocal en vue unique : le bot la renvoie en version normale dans la discussion, visible par tout le monde.',
     where: 'partout', who: 'tous',
-    chat: [['note', 'tu réponds à une vue unique'], ['toi', '{p}extract'], ['bot', '⏳ Extraction en cours…'], ['bot', '[image] ✅ Image extraite']],
+    chat: [['note', 'tu réponds à une vue unique (sans l\'ouvrir)'], ['toi', '{p}extract'], ['bot', '⏳ Extraction en cours…'], ['bot', '[image] ✅ Image extraite.']],
     notes: [
-      'Version discrète : réagis à la vue unique avec l\'emoji {emoji}. Le média t\'arrive en privé, et rien ne s\'affiche dans la discussion.',
-      'Si le média a déjà été ouvert ou a expiré, WhatsApp ne le fournit plus.',
+      'Ne l\'ouvre pas avant : dès qu\'une vue unique est ouverte sur le téléphone, WhatsApp efface sa clé et elle n\'est plus récupérable.',
+      'Version discrète : réagis à la vue unique avec l\'emoji {emoji}. Le média n\'est envoyé qu\'à toi, en privé (dans ta discussion « Moi » si tu es le propriétaire du compte), jamais dans la discussion. Seule la réaction reste visible.',
+      'Marche aussi sur une photo, une vidéo ou un vocal normal (pas la réaction {emoji}, réservée aux vues uniques).',
       HEAVY_NOTE,
     ],
   },
@@ -93,7 +94,13 @@ module.exports = {
     how: 'Télécharge une vidéo depuis un lien YouTube, TikTok, Instagram, Facebook ou X.',
     where: 'partout', who: 'tous',
     chat: [['toi', '{p}dl https://vm.tiktok.com/…'], ['bot', '⏳ Téléchargement en cours…'], ['bot', '[vidéo] ✅ Vidéo téléchargée']],
-    notes: ['60 Mo maximum, c\'est la limite d\'envoi de WhatsApp.', 'YouTube bloque parfois les serveurs. Si ça échoue, réessaie un peu plus tard.', HEAVY_NOTE],
+    notes: [
+      '60 Mo maximum, c\'est la limite d\'envoi de WhatsApp.',
+      'La vidéo est convertie si besoin (H.264, 720p max) pour être lisible dans WhatsApp : ça peut prendre un peu plus de temps.',
+      'Le lien doit mener à une vidéo publique. Un lien de profil ou une vidéo qui demande de se connecter (Facebook, Instagram privé) ne marche pas.',
+      'YouTube bloque parfois les serveurs. Si ça échoue, réessaie un peu plus tard.',
+      HEAVY_NOTE,
+    ],
   },
   mp3: {
     usage: ['{p}mp3 <lien>'],
