@@ -1,16 +1,13 @@
 'use strict';
 
 /**
- * Pages HTML (générées côté serveur, sans dépendance ni ressource externe :
- * la CSP n'autorise que 'self', donc pas de polices ni de CDN).
+ * Pages HTML et CSS du serveur web.
  *
  *  - connectPage('main') : accueil + présentation + état du numéro du bot
  *  - connectPage('user') : même page, avec la connexion d'un WhatsApp perso
  *  - commandsPage()      : mode d'emploi détaillé de chaque commande
  *  - adminPage()         : panneau d'administration
  *
- * Les scripts et styles sont écrits en String.raw : pas de ${...} dedans.
- * Les valeurs du serveur passent par window.__CFG (voir cfgScript).
  */
 
 const { bot, rateLimit } = require('../config/config');
@@ -226,7 +223,7 @@ function topbar(active, right) {
 
 function footer() {
   return '<footer class="foot"><div class="wrap">' +
-    '<span>' + esc(bot.name) + ' v' + esc(bot.version) + ' · fait par Prad Sonkeng</span>' +
+    '<span>' + esc(bot.name) + ' v' + esc(bot.version) + ' · Tout droit reservés </span>' +
     '<nav><a href="/">Accueil</a><a href="/commandes">Commandes</a><a href="/user">Connecter mon WhatsApp</a>' +
     '<a href="' + GITHUB_URL + '" target="_blank" rel="noopener">GitHub</a></nav>' +
     '</div></footer>';

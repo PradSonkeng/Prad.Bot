@@ -7,22 +7,6 @@
  * Un fichier invalide ou qui plante au chargement est ignoré (avec un avertissement)
  * sans empêcher le bot de démarrer. Préfixer un fichier/dossier par "_" le désactive.
  *
- * Champs d'une commande :
- *   name        (obligatoire) [a-z0-9_-], 1 à 32 caractères
- *   execute     (obligatoire) async function(ctx)
- *   aliases     string[]       autres noms
- *   description string
- *   category    string         general | admin | media | …
- *   groupOnly   boolean        refusée hors groupe
- *   privateOnly boolean        refusée en groupe
- *   ownerOnly   boolean        réservée au propriétaire (OWNER_NUMBER ou le compte de la session user)
- *   heavy       boolean        traitement lourd (téléchargement, ffmpeg…) → file d'attente limitée
- *                              (défaut : true pour la catégorie "media")
- *   cooldown    number         secondes entre deux utilisations par la même personne
- *   timeout     number         secondes avant de prévenir l'utilisateur (défaut 60 / 180 si heavy)
- *   hidden      boolean        n'apparaît pas dans ||help
- *
- * ctx passé à execute : { sock, msg, jid, from, args, text, command, sessionId, sessionType, prefix, isGroup, isOwner }
  */
 
 const fs     = require('fs');

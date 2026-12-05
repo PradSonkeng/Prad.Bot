@@ -1,19 +1,5 @@
 'use strict';
 
-/**
- * Exécution isolée des commandes.
- *
- * Objectif : une commande (existante ou future) ne doit JAMAIS pouvoir
- * faire tomber le bot ni ralentir les sessions WhatsApp :
- *  - erreurs synchrones et asynchrones capturées ;
- *  - limite de concurrence globale, par session, et pour les commandes lourdes
- *    (ffmpeg, yt-dlp… : 512 Mo de RAM sur Koyeb gratuit) ;
- *  - file d'attente bornée (au-delà : "bot occupé") ;
- *  - délai max : l'utilisateur est prévenu, la place est libérée au double du délai ;
- *  - cooldown par utilisateur et par commande ;
- *  - contrôles déclaratifs (groupOnly, privateOnly, ownerOnly).
- */
-
 const logger = require('../utils/logger');
 const { bot } = require('../config/config');
 const { recordCommand } = require('../utils/sessionStore');

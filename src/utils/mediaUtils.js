@@ -180,58 +180,88 @@ async function videoToSticker(buffer) {
   });
 }
 
+/* Sticker WebP animé → MP4 (pour unstick vidéo). */
+const MAX_STICKER_FRAMES = 300;
+
 /**
- * Sticker WebP animé → MP4 (pour unstick vidéo).
+ * Sticker WebP (statique ou animé) → PNG de la première image.
  */
+async function stickerToPng(buffer) {
+  return sharp(buffer, { page: 0, pages: 1 }).png().toBuffer();
+}
+
 async function stickerToVideo(buffer) {
-  return new Promise((resolve) => {
-    let resolved = false;
-    const done = (v) => { if (!resolved) { resolved = true; resolve(v); } };
+  const id  = Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+  const dir = path.join(paths.temp, `sv_${id}`);
+  const tmpOut = path.join(paths.temp, `sout_${id}.mp4`);
 
-    try {
-      const ffmpeg = require('fluent-ffmpeg');
-      configureFfmpeg(ffmpeg);
+  try {
+    const meta = await sharp(buffer, { animated: true }).metadata();
+    const pages = Math.min(meta.pages || 1, MAX_STICKER_FRAMES);
+    const delays = Array.isArray(meta.delay) ? meta.delay : [];
 
-      const id = Date.now() + '_' + Math.random().toString(36).slice(2, 7);
-      const tmpIn  = path.join(paths.temp, `sin_${id}.webp`);
-      const tmpOut = path.join(paths.temp, `sout_${id}.mp4`);
+    fs.mkdirSync(dir, { recursive: true });
 
-      fs.writeFileSync(tmpIn, buffer);
+    // 1) Images une par une, fond blanc (le MP4 n'a pas de transparence),
+    //    dimensions paires exigées par libx264/yuv420p.
+    const list = [];
+    for (let i = 0; i < pages; i++) {
+      const file = path.join(dir, `f${String(i).padStart(4, '0')}.png`);
+      await sharp(buffer, { page: i, pages: 1 })
+        .flatten({ background: '#ffffff' })
+        .resize(512, 512, { fit: 'contain', background: '#ffffff' })
+        .png({ compressionLevel: 1 })
+        .toFile(file);
+      // Délai WebP en ms ; 0 ou absent → 100 ms (comportement des navigateurs)
+      const d = delays[i] > 10 ? delays[i] : 100;
+      list.push(`file '${file.split(path.sep).join('/')}'`, `duration ${(d / 1000).toFixed(3)}`);
+    }
+    // Le démuxeur concat ignore la durée de la dernière entrée : on la répète.
+    list.push(list[list.length - 2]);
+    const listFile = path.join(dir, 'list.txt');
+    fs.writeFileSync(listFile, list.join('\n'));
 
-      ffmpeg(tmpIn)
+    // 2) Assemblage MP4 (lisible partout, y compris sur iPhone)
+    const ffmpeg = require('fluent-ffmpeg');
+    configureFfmpeg(ffmpeg);
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('timeout ffmpeg (60 s)')), 60000);
+      ffmpeg()
+        .input(listFile)
+        .inputOptions(['-f', 'concat', '-safe', '0'])
         .outputOptions([
           '-y',
           '-c:v', 'libx264',
+          '-preset', 'veryfast',
           '-pix_fmt', 'yuv420p',
+          '-r', '25',
           '-movflags', '+faststart',
           '-an',
-          '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2',
         ])
         .toFormat('mp4')
-        .on('end', () => {
-          try {
-            const out = fs.readFileSync(tmpOut);
-            try { fs.unlinkSync(tmpIn); } catch (_) {}
-            try { fs.unlinkSync(tmpOut); } catch (_) {}
-            done(out);
-          } catch (e) {
-            done(null);
-          }
-        })
-        .on('error', (err) => {
-          logger.error({ err: err && err.message }, 'stickerToVideo: error');
-          try { fs.unlinkSync(tmpIn); } catch (_) {}
-          try { fs.unlinkSync(tmpOut); } catch (_) {}
-          done(null);
+        .on('end', () => { clearTimeout(timer); resolve(); })
+        .on('error', (err, _out, stderr) => {
+          clearTimeout(timer);
+          err.stderr = stderr;
+          reject(err);
         })
         .save(tmpOut);
-    } catch (err) {
-      logger.error({ err: err && err.message }, 'stickerToVideo: init failed');
-      done(null);
-    }
-  });
-}
+    });
 
+    const out = fs.readFileSync(tmpOut);
+    logger.info({ frames: pages, size: out.length }, 'stickerToVideo: terminé');
+    return out;
+  } catch (err) {
+    logger.error({
+      err: err && err.message,
+      stderr: err && err.stderr && String(err.stderr).slice(-500),
+    }, 'stickerToVideo: échec');
+    return null;
+  } finally {
+    try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) {}
+    try { fs.unlinkSync(tmpOut); } catch (_) {}
+  }
+}
 
 
 /**
@@ -364,6 +394,7 @@ module.exports = {
   imageToSticker,
   videoToSticker,
   stickerToVideo,
+  stickerToPng,
   isAnimatedWebp,
   downloadMedia,
   getMediaType,

@@ -1,11 +1,6 @@
 'use strict';
 
-/**
- * Caches mémoire pour les groupes :
- *  - métadonnées WhatsApp (évite un aller-retour réseau à chaque envoi / vérif admin
- *    et réduit le risque de "rate-overlimit" côté WhatsApp) ;
- *  - liste des membres "mute" (évite une requête MongoDB à CHAQUE message de groupe).
- */
+/* Caches mémoire pour les groupes : */
 
 const NodeCache = require('node-cache');
 const Group = require('../database/models/Group');

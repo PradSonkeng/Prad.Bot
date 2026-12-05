@@ -189,6 +189,7 @@ Préfixe par défaut : **`||`**. Voici quelque commande du bot WhatsApp
 | `\|\|menu` | `start`, `accueil` | Présentation du bot avec logo |
 | `\|\|help` | `aide`, `h` | Liste toutes les commandes |
 | `\|\|pp` | `photo` | Photo de profil HD d'un utilisateur |
+| `\|\|logo` | `3dlogo`, `makelogo` | Logo stylé (néon, or, chrome, feu…) avec slogan optionnel |
 
 ### 🛡️ Admin — Réservées aux admins de groupe
 
@@ -206,7 +207,7 @@ Préfixe par défaut : **`||`**. Voici quelque commande du bot WhatsApp
 | Commande | Aliases | Description |
 |----------|---------|-------------|
 | `\|\|stick` | `sticker`, `s` | Convertit photo/vidéo en sticker |
-| `\|\|unstick` | `toimage` | Convertit sticker en image |
+| `\|\|unstick` | `toimage` | Convertit sticker en image (vidéo si animé) |
 | `\|\|extract` | `save` | Extrait un média en vue unique |
 
 ### 💡 Exemples d'utilisation
@@ -249,7 +250,8 @@ Prad.bot/
 │   │   └── SessionManager.js    ← multi-sessions, active/inactive, détail admin
 │   ├── 📁 handlers/
 │   │   ├── messageHandler.js     ← Routeur de messages
-│   │   └── eventHandler.js       ← Événements WhatsApp
+│   │   ├── eventHandler.js       ← Événements WhatsApp (session main)
+│   │   └── antiDelete.js         ← Anti-delete (toutes les sessions)
 │   ├── 📁 middlewares/
 │   │   ├── adminCheck.js         ← Vérification admin (LID compatible)
 │   │   └── rateLimit.js          ← Anti-flood
@@ -258,6 +260,7 @@ Prad.bot/
 │   │   ├── 📁 general/
 │   │   │   ├── menu.js
 │   │   │   ├── help.js
+│   │   │   ├── logo.js
 │   │   │   └── pp.js
 │   │   ├── 📁 admin/
 │   │   │   ├── admin.js
@@ -273,6 +276,7 @@ Prad.bot/
 │   └── 📁 utils/
 |       ├── LogoBot.JPEG          ← Logo du bot
 │       ├── logger.js             ← Journalisation Pino
+│       ├── logoMaker.js          ← Rendu des logos (sharp + polices de assets/fonts)
 │       ├── mediaUtils.js         ← Utilitaires médias
 │       ├── messageUtils.js       ← Utilitaires messages
 │       └── sessionStore.js       ← Gestion session MongoDB

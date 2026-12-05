@@ -56,9 +56,9 @@ async function sendVideoBuffer(sock, jid, buffer, caption) {
     mergeOutputFormat: 'mp4',
     // Réduit les blocages bot
     userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-    // TikTok / IG
-    addHeader: ['Referer:https://www.tiktok.com/'],
   };
+  // Referer TikTok uniquement pour TikTok (il gêne les autres sites)
+  if (/tiktok\.com/i.test(url)) commonOpts.addHeader = ['Referer:https://www.tiktok.com/'];
 
    // Try npm wrapper first
    try {
@@ -187,8 +187,9 @@ async function downloadWithCobalt(url) {
    category: 'media',
 
    async execute({ sock, jid, args }) {
-     const url = (args && args[0]) || '';
-     if (!url || !!/^https?:\/\//i.test(url)) {
+     // Premier lien http(s) trouvé dans les arguments (le texte peut contenir autre chose)
+     const url = (args || []).find(a => /^https?:\/\/\S+$/i.test(a)) || '';
+     if (!url) {
        return sendText(sock, jid,
          '⚠️ Envoyez un lien valide.\nEx: `||dl https://youtu.be/xxx`\nSupporte: YouTube, Instagram, TikTok, Facebook, Twitter...'
        );
@@ -213,7 +214,7 @@ async function downloadWithCobalt(url) {
 
     // ── 2) Cobalt (instances communautaires) ──
      try {
-         const buf = await downloadWithYtDlp(url);
+         const buf = await downloadWithCobalt(url);
          if (buf) {
            await sendVideoBuffer(sock, jid, buf, '✅ Vidéo téléchargée');
            return;

@@ -6,17 +6,6 @@
  * Le nom, les alias, la catégorie et la description viennent du registre
  * (src/commands). Ici, on ajoute seulement ce que le registre ne sait pas :
  * comment s'en servir, un exemple, et les pièges.
- *
- * {p} est remplacé par le préfixe du bot (BOT_PREFIX).
- * Champs :
- *   usage    : formes possibles de la commande
- *   how      : explication courte
- *   where    : 'partout' | 'groupe'
- *   who      : 'tous' | 'admins' (admins du groupe)
- *   botAdmin : le bot doit être admin du groupe
- *   chat     : petit échange d'exemple [qui, texte] (qui = 'toi' | 'bot' | 'note')
- *   notes    : remarques
- *
  * Une commande absente d'ici s'affiche quand même, avec sa seule description.
  */
 
@@ -44,11 +33,15 @@ module.exports = {
     notes: ['Si la personne a caché sa photo, le bot ne peut pas la voir non plus.'],
   },
   logo: {
-    usage: ['{p}logo <texte>'],
-    how: 'Fabrique une image de logo 3D avec ton texte.',
+    usage: ['{p}logo <texte>', '{p}logo <style> <texte> | <slogan>', '{p}logo styles'],
+    how: 'Fabrique un logo carré avec ton texte, dans un des 8 styles : neon, or, chrome, feu, graffiti, pop, minimal, elegant. Sans style, il en choisit un au hasard.',
     where: 'partout', who: 'tous',
-    chat: [['toi', '{p}logo PRAD'], ['bot', '⏳ Génération du logo…'], ['bot', '[image] ton logo']],
-    notes: ['L\'image est générée par un service externe (Pollinations). Compte jusqu\'à une minute, et parfois ça échoue : il suffit de relancer.'],
+    chat: [['toi', '{p}logo or Café Élégance | Depuis 1998'], ['bot', '[image] 🎨 Logo Café Élégance — style Or luxe']],
+    notes: [
+      'Le texte est dessiné avec de vraies polices : il est toujours net et bien orthographié.',
+      'Texte : 40 caractères max, slogan : 50 max. Les emoji sont retirés.',
+      'Relance la même commande sans style pour essayer d\'autres rendus.',
+    ],
   },
   reset: {
     usage: ['{p}reset'],
@@ -56,9 +49,9 @@ module.exports = {
     where: 'partout', who: 'tous',
     chat: [['note', 'quelqu\'un supprime un message'], ['toi', '{p}reset'], ['bot', '🗑️ Message supprimé détecté…']],
     notes: [
-      'Marche uniquement avec le numéro du bot, pas sur un numéro perso relié.',
+      'Marche avec le numéro du bot et avec un numéro perso relié (y compris pour tes propres messages supprimés).',
       'Le bot garde ces messages en mémoire : un redémarrage du serveur les efface.',
-      'Pour une photo ou une vidéo supprimée, seul le texte (s\'il y en a) est récupéré.',
+      'Pour une photo ou une vidéo supprimée, le bot indique le type de média et récupère la légende (pas le fichier).',
     ],
   },
   statusd: {
@@ -81,7 +74,7 @@ module.exports = {
     usage: ['{p}unstick (en réponse à un sticker)'],
     how: 'L\'inverse de stick : un sticker redevient une image, ou une vidéo s\'il est animé.',
     where: 'partout', who: 'tous',
-    chat: [['note', 'tu réponds à un sticker'], ['toi', '{p}unstick'], ['bot', '[image]']],
+    chat: [['note', 'tu réponds à un sticker'], ['toi', '{p}unstick'], ['bot', '[image] ou [vidéo] si le sticker est animé']],
     notes: [HEAVY_NOTE],
   },
   extract: {

@@ -36,7 +36,7 @@ module.exports = {
         _Propulsé par PradBot v${bot.version}_
         
         
-      📖 *Plus de détaille sur les commandes* : https://github.com/PradSonkeng/Prad.Bot/blob/main/Manuel.md
+      📖 *Plus de détaille sur les commandes* : https://uncomfortable-christiana-pard-tech-58d941b2.koyeb.app/commandes
 
     `.trim();
 
@@ -52,9 +52,7 @@ module.exports = {
       });
     } else {
       // Fallback texte si logo absent
-      await sock.sendMessage(jid, { text: menu });
+      await sendText(sock, jid, menu);
     }
-
-    await sendText(sock, jid, menu);
   },
 };

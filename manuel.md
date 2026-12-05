@@ -124,6 +124,28 @@ Affiche la photo de profil d'un utilisateur en haute résolution.
 
 ---
 
+#### `||logo`
+**Aliases :** `||3dlogo` `||makelogo`
+
+Crée un logo carré (1024×1024) avec votre texte et, si vous voulez, un slogan.
+
+```
+# Style choisi au hasard
+||logo Prad Bot
+
+# Style au choix + slogan (après la barre |)
+||logo or Café Élégance | Depuis 1998
+
+# Liste des styles
+||logo styles
+```
+
+Styles : `neon`, `or`, `chrome`, `feu`, `graffiti`, `pop`, `minimal`, `elegant`.
+
+> Texte : 40 caractères max, slogan : 50 max. Les emoji sont retirés (les polices du logo ne les contiennent pas).
+
+---
+
 ### 🎬 COMMANDES MÉDIAS
 > Disponibles partout — en privé et en groupe
 
@@ -149,13 +171,13 @@ Méthode :
 #### `||unstick`
 **Aliases :** `||desticker` `||toimage`
 
-Convertit un sticker en fichier image.
+Convertit un sticker en image (PNG). Si le sticker est animé, le bot renvoie une vidéo.
 
 ```
 Méthode :
 1. Recevez ou trouvez un sticker
 2. Répondez au sticker avec : ||unstick
-3. Le bot envoie l'image correspondante ✅
+3. Le bot envoie l'image (ou la vidéo, pour un sticker animé) ✅
 ```
 
 ---

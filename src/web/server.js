@@ -1,15 +1,5 @@
 'use strict';
 
-/**
- * Serveur web : pages de connexion (main / user), panneau admin, API.
- *
- * Accès :
- *  - public       : /, /user, /commandes, /admin (pages), /logo, /health, /status (sans QR)
- *  - session user : /user/*  → jeton propriétaire (en-tête x-session-token)
- *  - admin        : /admin/api/* → ADMIN_SECRET (en-tête x-admin-secret)
- *    → relier / réinitialiser la session PRINCIPALE est réservé à l'admin.
- */
-
 const path = require('path');
 const express = require('express');
 const botConfig = require('../config/config');

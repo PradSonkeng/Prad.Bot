@@ -3,10 +3,6 @@
 /**
  * Verrou "une seule instance active" stocké dans MongoDB.
  *
- * Pourquoi : pendant un redéploiement Koyeb (ou si le bot tourne aussi en local
- * sur la même base), deux process ouvrent les MÊMES sessions WhatsApp
- * → WhatsApp coupe l'une des deux (code 440 "conflict") en boucle.
- *
  * Fonctionnement : bail (lease) renouvelé toutes les 20 s, expirant après 60 s.
  * La nouvelle instance attend que l'ancienne le libère (arrêt propre) ou qu'il expire.
  * Désactivable avec INSTANCE_LOCK=false.
