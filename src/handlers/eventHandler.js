@@ -103,6 +103,7 @@ function registerEventHandlers(sock) {
             logger.warn('[BOT ADDED] Erreur métadonnées : ' + e.message);
           }
         } else {
+          const group = await Group.findOne({ groupId }).select('settings.welcome').lean();
           for (const jid of participants) {
             try {
               await User.findOneAndUpdate(
@@ -110,10 +111,12 @@ function registerEventHandlers(sock) {
                 { $setOnInsert: { jid, createdAt: Date.now() }, $set: { lastSeen: Date.now() } },
                 { upsert: true }
               );
-              await sock.sendMessage(groupId, {
-                text:     `🎉 Bienvenue @${jid.split('@')[0]} dans le groupe !`,
+              if (group?.settings?.welcome) {
+                await sock.sendMessage(groupId, {
+                text: `Bienvenue @${jid.split('@')[0]} dans le groupe !`,
                 mentions: [jid],
-              });
+          });
+        }
             } catch (e) {
               logger.warn('[WELCOME] Erreur : ' + e.message);
             }
@@ -131,6 +134,7 @@ function registerEventHandlers(sock) {
           ).catch(() => {});
           logger.warn('[BOT REMOVED] Retiré du groupe : ' + groupId);
         } else {
+          const group = await Group.findOne({ groupId }).select('settings.goodbye').lean();
           for (const jid of participants) {
             await Admin.demote(jid, groupId).catch(() => {});
             await sock.sendMessage(groupId, {

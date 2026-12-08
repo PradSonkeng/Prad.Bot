@@ -3,8 +3,8 @@ const { sendText }                  = require('../../utils/messageUtils');
 const Group                         = require('../../database/models/Group');
 
 module.exports = {
-  name: 'upadmin',
-  aliases: ['promouvoir', 'makeadmin'],
+  name: 'promote',
+  aliases: ['upadmin', 'makeadmin'],
   description: 'Élève un membre au rang d\'administrateur du groupe',
   category: 'admin',
 
