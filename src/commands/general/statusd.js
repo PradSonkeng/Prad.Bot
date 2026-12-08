@@ -4,7 +4,7 @@ const { sendText } = require('../../utils/messageUtils');
 const { downloadMedia, getTargetMediaMsg, getMediaType } = require('../../utils/mediaUtils');
 module.exports = {
   name: 'statusd',
-  aliases: ['status', 'story'],
+  aliases: ['story'],
   description: 'Télécharge un status WhatsApp (répondez à un status)',
   category: 'general',
 

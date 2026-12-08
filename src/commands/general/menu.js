@@ -6,7 +6,7 @@ const path          = require('path');
 module.exports = {
   name: 'menu',
   aliases: ['start', 'accueil'],
-  description: 'Présente le bot, sa version et ses infos',
+  description: 'Affiche le menu principal',
   category: 'general',
 
   async execute({ sock, jid }) {
