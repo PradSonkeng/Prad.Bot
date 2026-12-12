@@ -9,6 +9,15 @@ const GroupSchema = new mongoose.Schema({
     antiFlood: { type: Boolean, default: true },
     language:  { type: String,  default: 'fr' },
     announcement: { type: Boolean, default: false },
+    // Protections : maxWarnings = nombre d'avertissements avant le retrait du membre
+    antiLink: {
+      enabled:     { type: Boolean, default: false },
+      maxWarnings: { type: Number,  default: 3, enum: [3, 5, 7] },
+    },
+    antiStatus: {
+      enabled:     { type: Boolean, default: false },
+      maxWarnings: { type: Number,  default: 3, enum: [3, 5, 7] },
+    },
   },
   createdAt: { type: Date, default: Date.now },
   updatedAt: { type: Date, default: Date.now },

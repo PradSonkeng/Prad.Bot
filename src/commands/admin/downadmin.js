@@ -3,8 +3,8 @@ const { sendText }                  = require('../../utils/messageUtils');
 const Group                         = require('../../database/models/Group');
 
 module.exports = {
-  name: 'downadmin',
-  aliases: ['destituer', 'demote'],
+  name: 'demote',
+  aliases: ['destituer', 'downadmin'],
   description: 'Destituie un admin et le rend simple membre',
   category: 'admin',
 

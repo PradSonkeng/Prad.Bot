@@ -1,11 +1,6 @@
 'use strict';
 
-/**
- * Caches mémoire pour les groupes :
- *  - métadonnées WhatsApp (évite un aller-retour réseau à chaque envoi / vérif admin
- *    et réduit le risque de "rate-overlimit" côté WhatsApp) ;
- *  - liste des membres "mute" (évite une requête MongoDB à CHAQUE message de groupe).
- */
+/* Caches mémoire pour les groupes : */
 
 const NodeCache = require('node-cache');
 const Group = require('../database/models/Group');
@@ -60,17 +55,31 @@ function clearSession(sessionId) {
 }
 
 /**
+ * Réglages d'un groupe utiles à chaque message : membres mute et protections.
+ * Une seule requête Mongo par groupe et par minute au plus.
+ */
+async function getGroupGuards(groupJid) {
+  const hit = mutedCache.get(groupJid);
+  if (hit) return hit;
+  const group = await Group.findOne({ groupId: groupJid })
+    .select('muted settings.antiLink settings.antiStatus').lean();
+  const guards = {
+    muted:      new Set((group?.muted || []).map(cleanJid)),
+    antiLink:   group?.settings?.antiLink?.enabled   ? { maxWarnings: group.settings.antiLink.maxWarnings || 3 }   : null,
+    antiStatus: group?.settings?.antiStatus?.enabled ? { maxWarnings: group.settings.antiStatus.maxWarnings || 3 } : null,
+  };
+  try { mutedCache.set(groupJid, guards); } catch (_) {}
+  return guards;
+}
+
+/**
  * Ensemble des JIDs mute d'un groupe (nettoyés).
  */
 async function getMuted(groupJid) {
-  const hit = mutedCache.get(groupJid);
-  if (hit) return hit;
-  const group = await Group.findOne({ groupId: groupJid }).select('muted').lean();
-  const set = new Set((group?.muted || []).map(cleanJid));
-  try { mutedCache.set(groupJid, set); } catch (_) {}
-  return set;
+  return (await getGroupGuards(groupJid)).muted;
 }
 
+/** À appeler après toute modification de Group.muted ou des protections. */
 function invalidateMuted(groupJid) {
   mutedCache.del(groupJid);
 }
@@ -81,6 +90,8 @@ module.exports = {
   peekGroupMetadata,
   invalidateGroup,
   clearSession,
+  getGroupGuards,
   getMuted,
   invalidateMuted,
+  invalidateGuards: invalidateMuted,
 };

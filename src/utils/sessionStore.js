@@ -3,13 +3,8 @@
 /**
  * Stockage MongoDB des sessions WhatsApp (auth Baileys + métadonnées).
  *
- * Optimisé pour MongoDB Atlas M0 (gratuit) :
- *  - creds dans Session.creds, une clé Signal = un document SessionKey
- *    → plus de réécriture complète d'un gros document à chaque message ;
- *  - écritures regroupées (debounce ~1 s) et envoyées en bulkWrite ;
- *  - en cas d'erreur Mongo, les écritures sont gardées et retentées ;
- *  - lectures à la demande (Baileys met déjà en cache via makeCacheableSignalKeyStore) ;
- *  - migration automatique de l'ancien format (Session.data).
+ * Optimisé pour MongoDB Atlas M0 (gratuit)
+ * 
  */
 
 const crypto = require('crypto');
@@ -136,6 +131,8 @@ async function useMongoAuthState(sessionId, type) {
 
   // ── Écritures différées ────────────────────────────────────────────────────
   const pending = new Map();   // "type\u0000id" → { type, id, value: string|null }
+
+  let inflight = new Map();
   let credsDirty = false;
   let timer = null;
   let chain = Promise.resolve();
@@ -155,6 +152,7 @@ async function useMongoAuthState(sessionId, type) {
     if (!pending.size && !credsDirty) return;
 
     const batch = Array.from(pending.values());
+    inflight = new Map(pending);
     pending.clear();
     const writeCreds = credsDirty;
     credsDirty = false;
@@ -197,6 +195,8 @@ async function useMongoAuthState(sessionId, type) {
       if (writeCreds) credsDirty = true;
       logger.error(`[${sessionId}] écriture auth échouée (retry ${RETRY_DELAY_MS / 1000}s) : ${err.message}`);
       schedule(RETRY_DELAY_MS);
+    } finally {
+      inflight = new Map();
     }
   }
 
@@ -214,7 +214,8 @@ async function useMongoAuthState(sessionId, type) {
         const missing = [];
 
         for (const id of ids) {
-          const p = pending.get(keyType + '\u0000' + id);
+          const k = keyType + '\u0000' + id;
+          const p = pending.get(k) || inflight.get(k);
           if (p) {
             if (p.value !== null) result[id] = parse(p.value);
           } else {
@@ -270,6 +271,7 @@ async function useMongoAuthState(sessionId, type) {
       disposed = true;
       if (timer) { clearTimeout(timer); timer = null; }
       pending.clear();
+      inflight = new Map();
       credsDirty = false;
     },
     isRegistered: () => isLinkedCreds(state.creds),

@@ -124,6 +124,28 @@ Affiche la photo de profil d'un utilisateur en haute résolution.
 
 ---
 
+#### `||logo`
+**Aliases :** `||3dlogo` `||makelogo`
+
+Crée un logo carré (1024×1024) avec votre texte et, si vous voulez, un slogan.
+
+```
+# Style choisi au hasard
+||logo Prad Bot
+
+# Style au choix + slogan (après la barre |)
+||logo or Café Élégance | Depuis 1998
+
+# Liste des styles
+||logo styles
+```
+
+Styles : `neon`, `or`, `chrome`, `feu`, `graffiti`, `pop`, `minimal`, `elegant`.
+
+> Texte : 40 caractères max, slogan : 50 max. Les emoji sont retirés (les polices du logo ne les contiennent pas).
+
+---
+
 ### 🎬 COMMANDES MÉDIAS
 > Disponibles partout — en privé et en groupe
 
@@ -149,13 +171,13 @@ Méthode :
 #### `||unstick`
 **Aliases :** `||desticker` `||toimage`
 
-Convertit un sticker en fichier image.
+Convertit un sticker en image (PNG). Si le sticker est animé, le bot renvoie une vidéo.
 
 ```
 Méthode :
 1. Recevez ou trouvez un sticker
 2. Répondez au sticker avec : ||unstick
-3. Le bot envoie l'image correspondante ✅
+3. Le bot envoie l'image (ou la vidéo, pour un sticker animé) ✅
 ```
 
 ---
@@ -163,16 +185,42 @@ Méthode :
 #### `||extract`
 **Aliases :** `||save` `||extraire`
 
-Extrait un média envoyé en **vue unique** (photo, vidéo ou audio).
+Extrait un média envoyé en **vue unique** (photo, vidéo ou audio / note vocale).
 
 ```
 Méthode :
-1. Recevez un média en vue unique 👁️
+1. Recevez un média en vue unique 👁️ — NE L'OUVREZ PAS
 2. Répondez à ce message avec : ||extract
-3. Le bot vous renvoie le média en haute résolution ✅
+3. Le bot vous renvoie le média ✅
 ```
 
+> ⚠️ Dès qu'une vue unique est **ouverte** sur le téléphone, WhatsApp efface sa clé :
+> elle n'est alors plus récupérable. Répondez-y toujours *avant* de l'ouvrir.
+>
 > 💡 Fonctionne aussi sur les médias normaux.
+>
+> Le média extrait est **visible par tous** les membres de la discussion.
+> Pour une extraction discrète, utilisez la réaction ❇️ ci-dessous.
+
+---
+
+#### Réaction ❇️ — extraction discrète d'une vue unique
+
+Réagissez avec **❇️** à une vue unique (photo, vidéo ou audio) : le média vous est
+envoyé **en privé**, lisible normalement. Rien n'est envoyé dans la discussion d'origine.
+
+```
+Méthode :
+1. Recevez un média en vue unique 👁️ — NE L'OUVREZ PAS
+2. Appuyez longuement dessus et réagissez avec ❇️
+3. Le média arrive :
+   • dans votre discussion « Moi » si c'est vous qui avez réagi ;
+   • dans la discussion privée avec le bot pour un autre participant.
+```
+
+> ⚠️ La réaction reste visible dans la discussion (comme toute réaction WhatsApp),
+> mais le média n'est envoyé qu'à la personne qui a réagi.
+> L'emoji se change avec la variable `VIEW_ONCE_EMOJI`.
 
 ---
 
@@ -282,6 +330,48 @@ Mentionne tous les membres du groupe avec un message.
 ```
 
 > ⚠️ Réservé aux admins — utilisez avec modération.
+
+---
+
+#### `||antilien`
+**Aliases :** `||antilink` `||antiliens`
+
+Interdit l'envoi de liens aux membres du groupe. Les admins peuvent toujours en envoyer.
+
+```
+||antilien on 5        → active avec 5 avertissements (choix : 3, 5 ou 7 ; 3 par défaut)
+||antilien off         → désactive et efface les avertissements
+||antilien reset @membre → efface les avertissements d'un membre
+||antilien             → affiche l'état actuel
+```
+
+Quand un membre envoie un lien (texte, légende de photo/vidéo/document, ou message modifié pour y ajouter un lien) :
+```
+1. Le message est supprimé
+2. Le membre reçoit un avertissement : ⚠️ Avertissement 1/5
+3. Au dernier avertissement (5/5), il est prévenu que la prochaine fois sera la dernière
+4. À l'infraction suivante, il est retiré du groupe
+```
+
+> ⚠️ Le bot doit être admin du groupe.
+
+---
+
+#### `||antistatus`
+**Aliases :** `||antistory` `||antistatut`
+
+Interdit aux membres de publier des statuts (stories) dans le groupe, ou de mentionner le groupe dans leur statut. Les admins ne sont pas concernés.
+
+```
+||antistatus on 3        → active avec 3 avertissements (choix : 3, 5 ou 7)
+||antistatus off         → désactive et efface les avertissements
+||antistatus reset @membre → efface les avertissements d'un membre
+||antistatus             → affiche l'état actuel
+```
+
+Même fonctionnement que `||antilien` : suppression, avertissements, puis retrait du groupe.
+
+> ⚠️ Le bot doit être admin du groupe.
 
 ---
 

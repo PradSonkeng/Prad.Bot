@@ -2,8 +2,8 @@ const { isGroupAdmin, isBotAdmin } = require('../../middlewares/adminCheck');
 const { sendText }                  = require('../../utils/messageUtils');
 
 module.exports = {
-  name: 'det',
-  aliases: ['kick', 'retirer', 'remove'],
+  name: 'kick',
+  aliases: ['det', 'retirer', 'remove'],
   description: 'Retire un membre du groupe',
   category: 'admin',
 

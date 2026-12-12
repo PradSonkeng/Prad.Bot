@@ -180,59 +180,166 @@ async function videoToSticker(buffer) {
   });
 }
 
+/* Sticker WebP animé → MP4 (pour unstick vidéo). */
+const MAX_STICKER_FRAMES = 300;
+
 /**
- * Sticker WebP animé → MP4 (pour unstick vidéo).
+ * Sticker WebP (statique ou animé) → PNG de la première image.
  */
+async function stickerToPng(buffer) {
+  return sharp(buffer, { page: 0, pages: 1 }).png().toBuffer();
+}
+
 async function stickerToVideo(buffer) {
-  return new Promise((resolve) => {
-    let resolved = false;
-    const done = (v) => { if (!resolved) { resolved = true; resolve(v); } };
+  const id  = Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+  const dir = path.join(paths.temp, `sv_${id}`);
+  const tmpOut = path.join(paths.temp, `sout_${id}.mp4`);
 
-    try {
-      const ffmpeg = require('fluent-ffmpeg');
-      configureFfmpeg(ffmpeg);
+  try {
+    const meta = await sharp(buffer, { animated: true }).metadata();
+    const pages = Math.min(meta.pages || 1, MAX_STICKER_FRAMES);
+    const delays = Array.isArray(meta.delay) ? meta.delay : [];
 
-      const id = Date.now() + '_' + Math.random().toString(36).slice(2, 7);
-      const tmpIn  = path.join(paths.temp, `sin_${id}.webp`);
-      const tmpOut = path.join(paths.temp, `sout_${id}.mp4`);
+    fs.mkdirSync(dir, { recursive: true });
 
-      fs.writeFileSync(tmpIn, buffer);
+    // 1) Images une par une, fond blanc (le MP4 n'a pas de transparence),
+    //    dimensions paires exigées par libx264/yuv420p.
+    const list = [];
+    for (let i = 0; i < pages; i++) {
+      const file = path.join(dir, `f${String(i).padStart(4, '0')}.png`);
+      await sharp(buffer, { page: i, pages: 1 })
+        .flatten({ background: '#ffffff' })
+        .resize(512, 512, { fit: 'contain', background: '#ffffff' })
+        .png({ compressionLevel: 1 })
+        .toFile(file);
+      // Délai WebP en ms ; 0 ou absent → 100 ms (comportement des navigateurs)
+      const d = delays[i] > 10 ? delays[i] : 100;
+      // Nom seul : le démuxeur concat résout les chemins relatifs par rapport
+      // au dossier de list.txt (un chemin "temp/sv_x/f0000.png" devenait
+      // "temp/sv_x/temp/sv_x/f0000.png" → échec de la conversion vidéo).
+      list.push(`file '${path.basename(file)}'`, `duration ${(d / 1000).toFixed(3)}`);
+    }
+    // Le démuxeur concat ignore la durée de la dernière entrée : on la répète.
+    list.push(list[list.length - 2]);
+    const listFile = path.resolve(dir, 'list.txt');
+    fs.writeFileSync(listFile, list.join('\n'));
 
-      ffmpeg(tmpIn)
+    // 2) Assemblage MP4 (lisible partout, y compris sur iPhone)
+    const ffmpeg = require('fluent-ffmpeg');
+    configureFfmpeg(ffmpeg);
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('timeout ffmpeg (60 s)')), 60000);
+      ffmpeg()
+        .input(listFile)
+        .inputOptions(['-f', 'concat', '-safe', '0'])
         .outputOptions([
           '-y',
           '-c:v', 'libx264',
+          '-preset', 'veryfast',
           '-pix_fmt', 'yuv420p',
+          '-r', '25',
           '-movflags', '+faststart',
           '-an',
-          '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2',
         ])
         .toFormat('mp4')
-        .on('end', () => {
-          try {
-            const out = fs.readFileSync(tmpOut);
-            try { fs.unlinkSync(tmpIn); } catch (_) {}
-            try { fs.unlinkSync(tmpOut); } catch (_) {}
-            done(out);
-          } catch (e) {
-            done(null);
-          }
-        })
-        .on('error', (err) => {
-          logger.error({ err: err && err.message }, 'stickerToVideo: error');
-          try { fs.unlinkSync(tmpIn); } catch (_) {}
-          try { fs.unlinkSync(tmpOut); } catch (_) {}
-          done(null);
+        .on('end', () => { clearTimeout(timer); resolve(); })
+        .on('error', (err, _out, stderr) => {
+          clearTimeout(timer);
+          err.stderr = stderr;
+          reject(err);
         })
         .save(tmpOut);
-    } catch (err) {
-      logger.error({ err: err && err.message }, 'stickerToVideo: init failed');
-      done(null);
-    }
-  });
+    });
+
+    const out = fs.readFileSync(tmpOut);
+    logger.info({ frames: pages, size: out.length }, 'stickerToVideo: terminé');
+    return out;
+  } catch (err) {
+    logger.error({
+      err: err && err.message,
+      stderr: err && err.stderr && String(err.stderr).slice(-500),
+    }, 'stickerToVideo: échec');
+    return null;
+  } finally {
+    try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) {}
+    try { fs.unlinkSync(tmpOut); } catch (_) {}
+  }
 }
 
 
+/**
+ * Codecs vidéo / audio d'un fichier (via ffprobe). null si ffprobe échoue.
+ */
+function probeCodecs(filePath) {
+  return new Promise((resolve) => {
+    try {
+      const ffmpeg = require('fluent-ffmpeg');
+      configureFfmpeg(ffmpeg);
+      ffmpeg.ffprobe(filePath, (err, data) => {
+        if (err || !data) return resolve(null);
+        const v = (data.streams || []).find(s => s.codec_type === 'video');
+        const a = (data.streams || []).find(s => s.codec_type === 'audio');
+        resolve({
+          video: v ? v.codec_name : null,
+          audio: a ? a.codec_name : null,
+          pixFmt: v ? v.pix_fmt : null,
+        });
+      });
+    } catch (_) { resolve(null); }
+  });
+}
+
+/**
+ * Rend une vidéo lisible par WhatsApp : MP4 H.264 (yuv420p) + AAC, moov en tête.
+ * - déjà H.264/AAC → simple remux (copie, quasi gratuit en CPU) ;
+ * - sinon (AV1, VP9, HEVC, Opus…) → réencodage, plus petit côté ≤ 720 px.
+ * Retourne le chemin du fichier prêt (le fichier d'entrée est supprimé),
+ * ou le chemin d'origine si ffmpeg échoue.
+ */
+async function ensureWhatsAppMp4(inPath) {
+  const ffmpeg = require('fluent-ffmpeg');
+  configureFfmpeg(ffmpeg);
+  const outPath = inPath.replace(/\.[^.\\/]+$/, '') + '_wa.mp4';
+  const info = await probeCodecs(inPath);
+  const compatible = info && info.video === 'h264' &&
+    (!info.pixFmt || info.pixFmt === 'yuv420p') &&
+    (!info.audio || info.audio === 'aac');
+
+  const outputOptions = compatible
+    ? ['-c', 'copy', '-movflags', '+faststart']
+    : [
+        '-vf', "scale='if(gt(iw,ih),-2,min(720,iw))':'if(gt(iw,ih),min(720,ih),-2)',format=yuv420p",
+        '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '28', '-profile:v', 'main',
+        '-c:a', 'aac', '-b:a', '128k', '-ac', '2',
+        '-movflags', '+faststart',
+      ];
+
+  logger.info({ codecs: info, mode: compatible ? 'remux' : 'transcode' }, 'ensureWhatsAppMp4');
+  try {
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('timeout ffmpeg (150 s)')), 150000);
+      ffmpeg(inPath)
+        .outputOptions(['-y', '-map', '0:v:0', '-map', '0:a:0?', ...outputOptions])
+        .toFormat('mp4')
+        .on('end', () => { clearTimeout(timer); resolve(); })
+        .on('error', (err, _o, stderr) => {
+          clearTimeout(timer);
+          err.stderr = stderr;
+          reject(err);
+        })
+        .save(outPath);
+    });
+    try { fs.unlinkSync(inPath); } catch (_) {}
+    return outPath;
+  } catch (err) {
+    logger.warn({
+      err: err && err.message,
+      stderr: err && err.stderr && String(err.stderr).slice(-400),
+    }, 'ensureWhatsAppMp4: échec, envoi du fichier brut');
+    try { fs.unlinkSync(outPath); } catch (_) {}
+    return inPath;
+  }
+}
 
 /**
  * Construit un objet message correct pour un média cité (quoted).
@@ -288,9 +395,11 @@ function normalizeMediaKey(mediaNode) {
  * Télécharge le buffer d'un message média.
  * Gère les messages cités, normalise mediaKey, et tente un re-upload si la clé est absente.
  */
-async function downloadMedia(sock, msg) {
+async function downloadMedia(sock, msg, { resolved = false } = {}) {
   const { downloadMediaMessage } = require('@whiskeysockets/baileys');
-  const target = getTargetMediaMsg(msg);
+  // resolved : msg est déjà le message média (évite de suivre une citation
+  // contenue dans ce média, qui pointerait vers un autre message).
+  const target = resolved ? msg : getTargetMediaMsg(msg);
 
   // Normalise mediaKey sur le nœud média (stickerMessage, imageMessage, …)
   const msgObj = target.message || {};
@@ -364,7 +473,10 @@ module.exports = {
   imageToSticker,
   videoToSticker,
   stickerToVideo,
+  stickerToPng,
   isAnimatedWebp,
+  ensureWhatsAppMp4,
+  getFfmpegPath: () => ffmpegPath,
   downloadMedia,
   getMediaType,
   getTargetMediaMsg,

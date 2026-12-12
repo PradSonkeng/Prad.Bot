@@ -1,11 +1,5 @@
 'use strict';
 
-/**
- * Point d'entrée.
- * Ordre : dossiers → MongoDB → serveur web (health check dispo tout de suite)
- *       → verrou d'instance → sessions WhatsApp.
- */
-
 const fs = require('fs');
 const path = require('path');
 const { bot } = require('./config/config');

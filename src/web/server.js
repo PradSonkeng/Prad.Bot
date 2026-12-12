@@ -1,26 +1,35 @@
 'use strict';
 
-/**
- * Serveur web : pages de connexion (main / user), panneau admin, API.
- *
- * Accès :
- *  - public       : /, /user, /admin (pages), /logo, /health, /status (sans QR)
- *  - session user : /user/*  → jeton propriétaire (en-tête x-session-token)
- *  - admin        : /admin/api/* → ADMIN_SECRET (en-tête x-admin-secret)
- *    → relier / réinitialiser la session PRINCIPALE est réservé à l'admin.
- */
-
 const path = require('path');
 const express = require('express');
-const { bot } = require('../config/config');
+const botConfig = require('../config/config');
+const { bot } = botConfig;
 const logger = require('../utils/logger');
 const { isDBConnected } = require('../database/connection');
 const runner = require('../handlers/commandRunner');
 const { MAIN_SESSION_ID } = require('../sessions/SessionManager');
 const pages = require('./pages');
+const registry = require('../commands/index');
 const {
-  requireAdmin, requireUserToken, rateLimit, securityHeaders,
+  requireAdmin, requireUserToken, rateLimit, securityHeaders, adminSecretStrength,
 } = require('./security');
+
+const MAX_USER_SESSIONS = parseInt(process.env.MAX_USER_SESSIONS, 10) || 20;
+const MEMORY_LIMIT_MB = parseInt(process.env.MEMORY_LIMIT_MB, 10) || 512;
+
+// Les pages ne changent qu'au redémarrage (commandes, config) : rendues une fois.
+let pageCache = null;
+function page(name) {
+  if (!pageCache) {
+    pageCache = {
+      main: pages.connectPage('main'),
+      user: pages.connectPage('user'),
+      admin: pages.adminPage(),
+      commands: pages.commandsPage(),
+    };
+  }
+  return pageCache[name];
+}
 
 function startWebServer(manager) {
   const app = express();
@@ -38,9 +47,10 @@ function startWebServer(manager) {
     res.set('Cache-Control', 'public, max-age=86400');
     res.sendFile(path.join(__dirname, '..', 'utils', 'LogoBot.JPEG'));
   });
-  app.get('/', (req, res) => res.type('html').send(pages.connectPage('main')));
-  app.get('/user', (req, res) => res.type('html').send(pages.connectPage('user')));
-  app.get('/admin', (req, res) => res.type('html').send(pages.adminPage()));
+  app.get('/', (req, res) => res.type('html').send(page('main')));
+  app.get('/user', (req, res) => res.type('html').send(page('user')));
+  app.get('/admin', (req, res) => res.type('html').send(page('admin')));
+  app.get('/commandes', (req, res) => res.type('html').send(page('commands')));
 
   // ── Public ───────────────────────────────────────────────────────────────
   app.get('/health', (req, res) => {
@@ -155,6 +165,25 @@ function startWebServer(manager) {
       commands: runner.stats(),
       memoryMb: Math.round(mem.rss / 1024 / 1024),
       db: isDBConnected(),
+    });
+  });
+
+  // État du serveur pour le panneau admin (pas de requête Mongo)
+  admin.get('/system', (req, res) => {
+    const mem = process.memoryUsage();
+    const mb = (b) => Math.round(b / 1024 / 1024);
+    res.json({
+      bot: { name: bot.name, version: bot.version, prefix: bot.prefix },
+      node: process.version,
+      platform: process.platform + ' ' + process.arch,
+      uptime: Math.round(process.uptime()),
+      memory: { rssMb: mb(mem.rss), heapUsedMb: mb(mem.heapUsed), heapTotalMb: mb(mem.heapTotal), limitMb: MEMORY_LIMIT_MB },
+      db: isDBConnected(),
+      adminSecret: adminSecretStrength(),
+      runner: runner.stats(),
+      maxUserSessions: MAX_USER_SESSIONS,
+      rateLimit: { max: botConfig.rateLimit.max, windowMs: botConfig.rateLimit.window },
+      commands: registry.list().filter(c => !c.hidden).map(c => ({ name: c.name, aliases: c.aliases || [], category: c.category })),
     });
   });
 

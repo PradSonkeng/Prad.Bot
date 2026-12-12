@@ -189,6 +189,7 @@ Préfixe par défaut : **`||`**. Voici quelque commande du bot WhatsApp
 | `\|\|menu` | `start`, `accueil` | Présentation du bot avec logo |
 | `\|\|help` | `aide`, `h` | Liste toutes les commandes |
 | `\|\|pp` | `photo` | Photo de profil HD d'un utilisateur |
+| `\|\|logo` | `3dlogo`, `makelogo` | Logo stylé (néon, or, chrome, feu…) avec slogan optionnel |
 
 ### 🛡️ Admin — Réservées aux admins de groupe
 
@@ -200,14 +201,17 @@ Préfixe par défaut : **`||`**. Voici quelque commande du bot WhatsApp
 | `\|\|add` | `ajouter` | Ajoute un membre dans le groupe |
 | `\|\|det` | `kick` | Retire un membre du groupe |
 | `\|\|all` | `tagall` | Mentionne tous les membres |
+| `\|\|antilien` | `antilink` | Interdit les liens aux membres : `on 3\|5\|7`, `off`, `reset @membre` |
+| `\|\|antistatus` | `antistory`, `antistatut` | Interdit les statuts de groupe aux membres : `on 3\|5\|7`, `off`, `reset @membre` |
 
 ### 🎬 Médias — Disponibles partout
 
 | Commande | Aliases | Description |
 |----------|---------|-------------|
 | `\|\|stick` | `sticker`, `s` | Convertit photo/vidéo en sticker |
-| `\|\|unstick` | `toimage` | Convertit sticker en image |
-| `\|\|extract` | `save` | Extrait un média en vue unique |
+| `\|\|unstick` | `toimage` | Convertit sticker en image (vidéo si animé) |
+| `\|\|extract` | `save` | Extrait une vue unique (photo/vidéo/audio) dans la discussion — à faire avant de l'ouvrir |
+| Réaction ❇️ | — | Extraction **discrète** : la vue unique est envoyée en privé à celui qui a réagi |
 
 ### 💡 Exemples d'utilisation
 
@@ -217,14 +221,19 @@ Préfixe par défaut : **`||`**. Voici quelque commande du bot WhatsApp
 → Répondez-y avec : ||stick
 
 # Extraire une vue unique
-→ Recevez un média en vue unique
-→ Répondez avec : ||extract
+→ Recevez un média en vue unique (ne l'ouvrez pas)
+→ Répondez avec : ||extract        (visible par tous)
+→ ou réagissez avec ❇️             (reçue en privé, rien dans le chat)
 
 # Photo de profil d'un membre
 → ||pp @membre
 
 # Mentionner tout le groupe
 → ||all Réunion dans 5 minutes !
+
+# Interdire les liens (5 avertissements avant le retrait)
+→ ||antilien on 5
+→ ||antilien off
 ```
 
 ---
@@ -249,7 +258,8 @@ Prad.bot/
 │   │   └── SessionManager.js    ← multi-sessions, active/inactive, détail admin
 │   ├── 📁 handlers/
 │   │   ├── messageHandler.js     ← Routeur de messages
-│   │   └── eventHandler.js       ← Événements WhatsApp
+│   │   ├── eventHandler.js       ← Événements WhatsApp (session main)
+│   │   └── antiDelete.js         ← Anti-delete (toutes les sessions)
 │   ├── 📁 middlewares/
 │   │   ├── adminCheck.js         ← Vérification admin (LID compatible)
 │   │   └── rateLimit.js          ← Anti-flood
@@ -258,6 +268,7 @@ Prad.bot/
 │   │   ├── 📁 general/
 │   │   │   ├── menu.js
 │   │   │   ├── help.js
+│   │   │   ├── logo.js
 │   │   │   └── pp.js
 │   │   ├── 📁 admin/
 │   │   │   ├── admin.js
@@ -273,6 +284,7 @@ Prad.bot/
 │   └── 📁 utils/
 |       ├── LogoBot.JPEG          ← Logo du bot
 │       ├── logger.js             ← Journalisation Pino
+│       ├── logoMaker.js          ← Rendu des logos (sharp + polices de assets/fonts)
 │       ├── mediaUtils.js         ← Utilitaires médias
 │       ├── messageUtils.js       ← Utilitaires messages
 │       └── sessionStore.js       ← Gestion session MongoDB

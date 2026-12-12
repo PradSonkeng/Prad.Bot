@@ -7,7 +7,8 @@ const commandRegistry     = require('../commands/index');
 const { runCommand }      = require('./commandRunner');
 const { bot }             = require('../config/config');
 const logger              = require('../utils/logger');
-const { getMuted, cleanJid } = require('../utils/groupCache');
+const { getGroupGuards, cleanJid } = require('../utils/groupCache');
+const { enforceGroupGuards } = require('./groupGuard');
 
 // Messages déjà traités (WhatsApp peut renvoyer un message après reconnexion)
 const seen = new NodeCache({ stdTTL: 600, checkperiod: 120, useClones: false, maxKeys: 20000 });
@@ -39,24 +40,30 @@ async function handleMessage(sock, msg) {
     const jid = msg && msg.key && msg.key.remoteJid;
     if (!m || !jid) return;
     if (jid === 'status@broadcast' || jid.endsWith('@newsletter') || jid.endsWith('@broadcast')) return;
-    if (m.protocolMessage || m.reactionMessage) return;
+    if (m.reactionMessage) return;
+    const isGroup = jid.endsWith('@g.us');
+    // Les modifications de message (protocolMessage) passent seulement par les protections de groupe
+    if (m.protocolMessage && !(isGroup && m.protocolMessage.editedMessage)) return;
     if (alreadySeen(sock.sessionId, msg.key.id)) return;
 
-    const isGroup = jid.endsWith('@g.us');
     // Expéditeur réel : participant en groupe, soi-même si message envoyé depuis le téléphone du compte
     const from = msg.key.participant ||
       (msg.key.fromMe && sock.user ? cleanJid(sock.user.id) : jid);
 
-    // Membres "mute" : suppression du message (cache mémoire, pas de requête Mongo par message)
+    // Membres "mute" et protections (anti-lien, anti-statut) : réglages en cache mémoire
     if (isGroup && !msg.key.fromMe) {
       try {
-        const muted = await getMuted(jid);
-        if (muted.size && muted.has(cleanJid(from))) {
+        const guards = await getGroupGuards(jid);
+        if (guards.muted.size && guards.muted.has(cleanJid(from))) {
           await sock.sendMessage(jid, { delete: msg.key }).catch(() => {});
           return;
         }
-      } catch (_) { /* Mongo indisponible : on ne bloque pas */ }
+        if (await enforceGroupGuards(sock, msg, jid, from, guards)) return;
+      } catch (err) {
+        logger.warn('[GUARD] ' + err.message); // Mongo indisponible : on ne bloque pas
+      }
     }
+    if (m.protocolMessage) return;
 
     const text = getMessageText(msg).trim();
     if (!text || !text.startsWith(bot.prefix)) return;

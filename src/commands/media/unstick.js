@@ -1,4 +1,4 @@
-const { downloadMedia, getMediaType, getTargetMediaMsg, isAnimatedWebp, stickerToVideo, } = require('../../utils/mediaUtils');
+const { downloadMedia, getMediaType, getTargetMediaMsg, isAnimatedWebp, stickerToVideo, stickerToPng } = require('../../utils/mediaUtils');
 const { sendText, sendImage, sendVideo }          = require('../../utils/messageUtils');
 
 module.exports = {
@@ -24,13 +24,15 @@ module.exports = {
       if (animated) {
         const video = await stickerToVideo(buffer);
         if (video) {
-          return sendVideo(sock, jid, video, '✅ Sticker converti.');
+          return sendVideo(sock, jid, video, '✅ Sticker animé converti en vidéo.');
         }
-        // Fallback image si ffmpeg échoue
-        return sendImage(sock, jid, buffer, '⚠️ Conversion vidéo impossible — envoi en image (WebP).');
+        // Repli : première image du sticker, en PNG
+        return sendImage(sock, jid, await stickerToPng(buffer),
+          '⚠️ Conversion vidéo impossible — voici la première image du sticker.');
       }
 
-      await sendImage(sock, jid, buffer, '✅ Sticker converti.');
+      // WhatsApp affiche mal un WebP envoyé comme photo : on le convertit en PNG
+      await sendImage(sock, jid, await stickerToPng(buffer), '✅ Sticker converti.');
     } catch (err){
       const errMsg = err && (err.message || String(err));
       if (/empty media key|Cannot derive from empty media key/i.test(errMsg || '')) {

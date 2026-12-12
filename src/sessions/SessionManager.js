@@ -32,6 +32,7 @@ const logger = require('../utils/logger');
 const { handleMessage } = require('../handlers/messageHandler');
 const { registerEventHandlers } = require('../handlers/eventHandler');
 const { registerViewOnceReact } = require('../handlers/viewOnceReact');
+const antiDelete = require('../handlers/antiDelete');
 
 const MAIN_SESSION_ID = process.env.SESSION_ID || 'prad-bot-main';
 
@@ -332,6 +333,7 @@ class SessionManager {
 
       if (entry.type === 'main') registerEventHandlers(sock);
       registerViewOnceReact(sock);
+      antiDelete.registerAntiDelete(sock, entry.id, () => entry.gen === gen);
 
       sock.ev.on('messages.upsert', (payload) => {
         if (entry.gen !== gen) return;
@@ -498,6 +500,7 @@ class SessionManager {
       logger.error('[' + entry.id + '] DÉCONNECTÉ de WhatsApp : ' + why);
     } else {
       this.sessions.delete(entry.id);
+      antiDelete.clearSession(entry.id);
       await store.deleteSession(entry.id).catch(() => {});
       logger.warn('[' + entry.id + '] session user déliée par WhatsApp (' + why + ') — supprimée');
     }
@@ -749,6 +752,7 @@ class SessionManager {
       this.sessions.delete(sessionId);
     }
     groupCache.clearSession(sessionId);
+    antiDelete.clearSession(sessionId);
     await store.deleteSession(sessionId);
   }
 

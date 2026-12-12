@@ -8,6 +8,7 @@
  const fsPromises   = require('fs').promises;
  const glob         = require('glob');
  const { spawn }    = require('child_process');
+ const { ensureWhatsAppMp4, getFfmpegPath } = require('../../utils/mediaUtils');
 
  const MAX_SIZE = 60 * 1024 * 1024; // 60 MB
 
@@ -29,65 +30,44 @@ async function sendVideoFile(sock, jid, filePath, caption) {
   try { await fsPromises.unlink(filePath); } catch (_) {}
   return true;
 }
-async function sendVideoBuffer(sock, jid, buffer, caption) {
-  if (buffer.length > MAX_SIZE) {
-    await sendText(sock, jid, '❌ Vidéo trop lourde (max 60 MB).');
-    return false;
-  }
-  await sock.sendMessage(jid, {
-    video: buffer,
-    mimetype: 'video/mp4',
-    caption: caption || '✅ Vidéo téléchargée',
-  });
-  return true;
-}
- // Helper: try to download using yt-dlp (wrapper or system binary)
+ // Sélection de format : on PRÉFÈRE H.264 + AAC (lisibles par WhatsApp) et ≤ 720p.
+ // L'ancien filtre "bv*[ext=mp4]" prenait souvent de l'AV1/VP9 dans un conteneur
+ // mp4 (YouTube, Instagram) → vidéo reçue mais illisible dans WhatsApp.
+ // Le fichier passe ensuite par ensureWhatsAppMp4 (remux ou réencodage).
+ const YTDLP_FORMAT = 'bv*+ba/b';
+ const YTDLP_SORT   = 'vcodec:h264,res:720,acodec:aac,ext:mp4:m4a';
+ const USER_AGENT   = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+
+ function findOutput(baseName) {
+   const files = glob.sync(path.join(paths.temp, `${baseName}.*`).split(path.sep).join('/'))
+     .filter(f => !/\.(part|ytdl|temp)$/i.test(f) && !/\.f\d+\./.test(f));
+   return files.length ? files[0] : null;
+ }
+
+ // Télécharge avec yt-dlp : binaire système d'abord (installé par scripts/install.sh,
+ // toujours à jour), puis le wrapper npm (son zipapp exige Python ≥ 3.11, absent sur Koyeb).
  async function downloadWithYtDlp(url, baseName) {
    const outPattern = path.join(paths.temp, `${baseName}.%(ext)s`);
    if (!fs.existsSync(paths.temp)) fs.mkdirSync(paths.temp, { recursive: true });
+   const isTikTok = /tiktok\.com/i.test(url);
+   const ffmpegPath = getFfmpegPath();
 
-   const commonOpts = {
-    output: outPattern,
-    quiet: true,
-    noWarnings: true,
-    noPlaylist: true,
-    // Formats compatibles WhatsApp (h264 + aac dans mp4)
-    format: 'bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/b',
-    mergeOutputFormat: 'mp4',
-    // Réduit les blocages bot
-    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-    // TikTok / IG
-    addHeader: ['Referer:https://www.tiktok.com/'],
-  };
-
-   // Try npm wrapper first
-   try {
-     let ytdlp = null;
-     try { ytdlp = require('yt-dlp-exec'); } catch (_) {}
-     if (!ytdlp) {
-       try { ytdlp = require('youtube-dl-exec'); } catch (_) {}
-     }
-
-     if (ytdlp) {
-       await ytdlp(url, commonOpts);
-       const files = glob.sync(path.join(paths.temp, `${baseName}.*`));
-       if (files && files.length) return { path: files[0] };
-     }
-   } catch (e) {
-     logger.warn({ err: e && (e.message || String(e)).slice(0, 500) }, 'yt-dlp wrapper failed');
-   }
-
-   // Fallback: try system binary
+   // 1) Binaire système
    try {
      const args = [
-      '-f', 'bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/b',
+      '-f', YTDLP_FORMAT,
+      '-S', YTDLP_SORT,
       '--merge-output-format', 'mp4',
       '--no-playlist',
       '--no-warnings',
+      '--max-filesize', '100M',
       '-o', outPattern,
-      '--user-agent', commonOpts.userAgent,
-      url,
+      '--user-agent', USER_AGENT,
      ];
+     if (ffmpegPath) args.push('--ffmpeg-location', ffmpegPath);
+     // Referer TikTok uniquement pour TikTok (il gêne les autres sites)
+     if (isTikTok) args.push('--add-header', 'Referer:https://www.tiktok.com/');
+     args.push(url);
      await new Promise((resolve, reject) => {
        const p = spawn('yt-dlp', args, { stdio: ['ignore', 'pipe', 'pipe'] });
        let errOut = '';
@@ -99,10 +79,38 @@ async function sendVideoBuffer(sock, jid, buffer, caption) {
       });
      });
 
-     const files = glob.sync(path.join(paths.temp, `${baseName}.*`));
-     if (files && files.length) return { path: files[0] };
+     const file = findOutput(baseName);
+     if (file) return { path: file };
    } catch (e) {
      logger.warn({ err: e && (e.message || String(e)).slice(0, 500) }, 'yt-dlp binary failed');
+   }
+
+   // 2) Wrapper npm (utile en local, échoue sur Koyeb avec Python 3.10)
+   try {
+     let ytdlp = null;
+     try { ytdlp = require('yt-dlp-exec'); } catch (_) {}
+     if (!ytdlp) {
+       try { ytdlp = require('youtube-dl-exec'); } catch (_) {}
+     }
+     if (ytdlp) {
+       const opts = {
+         output: outPattern,
+         quiet: true,
+         noWarnings: true,
+         noPlaylist: true,
+         format: YTDLP_FORMAT,
+         formatSort: YTDLP_SORT,
+         mergeOutputFormat: 'mp4',
+         userAgent: USER_AGENT,
+       };
+       if (ffmpegPath) opts.ffmpegLocation = ffmpegPath;
+       if (isTikTok) opts.addHeader = ['Referer:https://www.tiktok.com/'];
+       await ytdlp(url, opts);
+       const file = findOutput(baseName);
+       if (file) return { path: file };
+     }
+   } catch (e) {
+     logger.warn({ err: e && (e.message || String(e)).slice(0, 300) }, 'yt-dlp wrapper failed');
    }
 
    return null;
@@ -187,8 +195,9 @@ async function downloadWithCobalt(url) {
    category: 'media',
 
    async execute({ sock, jid, args }) {
-     const url = (args && args[0]) || '';
-     if (!url || !!/^https?:\/\//i.test(url)) {
+     // Premier lien http(s) trouvé dans les arguments (le texte peut contenir autre chose)
+     const url = (args || []).find(a => /^https?:\/\/\S+$/i.test(a)) || '';
+     if (!url) {
        return sendText(sock, jid,
          '⚠️ Envoyez un lien valide.\nEx: `||dl https://youtu.be/xxx`\nSupporte: YouTube, Instagram, TikTok, Facebook, Twitter...'
        );
@@ -204,7 +213,8 @@ async function downloadWithCobalt(url) {
     try {
       const res = await downloadWithYtDlp(url, baseName);
       if (res && res.path) {
-        const ok = await sendVideoFile(sock, jid, res.path, '✅ Vidéo téléchargée');
+        const ready = await ensureWhatsAppMp4(res.path);
+        const ok = await sendVideoFile(sock, jid, ready, '✅ Vidéo téléchargée');
         if (ok) return;
       }
     } catch (e) {
@@ -213,9 +223,13 @@ async function downloadWithCobalt(url) {
 
     // ── 2) Cobalt (instances communautaires) ──
      try {
-         const buf = await downloadWithYtDlp(url);
+         const buf = await downloadWithCobalt(url);
          if (buf) {
-           await sendVideoBuffer(sock, jid, buf, '✅ Vidéo téléchargée');
+           // Même normalisation que yt-dlp (codec / moov en tête)
+           const tmp = path.join(paths.temp, `${baseName}_cobalt.mp4`);
+           await fsPromises.writeFile(tmp, buf);
+           const ready = await ensureWhatsAppMp4(tmp);
+           await sendVideoFile(sock, jid, ready, '✅ Vidéo téléchargée');
            return;
          }
        } catch (e) {

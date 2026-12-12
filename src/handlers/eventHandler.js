@@ -5,9 +5,7 @@ const Admin  = require('../database/models/Admin');
 const User   = require('../database/models/User');
 const logger = require('../utils/logger');
 const { bot } = require('../config/config');
-const { savedeleted } = require('../commands/general/reset');
 
-const msgCache = new Map(); // cache des 200 derniers messages
 
 /**
  * Enregistre les contacts en UNE écriture groupée (bulkWrite) au lieu d'une
@@ -105,6 +103,7 @@ function registerEventHandlers(sock) {
             logger.warn('[BOT ADDED] Erreur métadonnées : ' + e.message);
           }
         } else {
+          const group = await Group.findOne({ groupId }).select('settings.welcome').lean();
           for (const jid of participants) {
             try {
               await User.findOneAndUpdate(
@@ -112,10 +111,12 @@ function registerEventHandlers(sock) {
                 { $setOnInsert: { jid, createdAt: Date.now() }, $set: { lastSeen: Date.now() } },
                 { upsert: true }
               );
-              await sock.sendMessage(groupId, {
-                text:     `🎉 Bienvenue @${jid.split('@')[0]} dans le groupe !`,
+              if (group?.settings?.welcome) {
+                await sock.sendMessage(groupId, {
+                text: `Bienvenue @${jid.split('@')[0]} dans le groupe !`,
                 mentions: [jid],
-              });
+          });
+        }
             } catch (e) {
               logger.warn('[WELCOME] Erreur : ' + e.message);
             }
@@ -133,6 +134,7 @@ function registerEventHandlers(sock) {
           ).catch(() => {});
           logger.warn('[BOT REMOVED] Retiré du groupe : ' + groupId);
         } else {
+          const group = await Group.findOne({ groupId }).select('settings.goodbye').lean();
           for (const jid of participants) {
             await Admin.demote(jid, groupId).catch(() => {});
             await sock.sendMessage(groupId, {
@@ -252,76 +254,6 @@ function registerEventHandlers(sock) {
     }
   });
 
-  // ═══════════════════════════════════════════════════════════════════════════
-  // . MESSAGES UPERSET (réaction ou log)
-  // ═══════════════════════════════════════════════════════════════════════════
-  sock.ev.on('messages.upsert', ({ messages }) => {
-  for (const msg of messages) {
-    if (!msg.key.fromMe && msg.message) {
-      // Mettre en cache les messages pour l'anti-delete
-      const text = msg.message?.conversation
-        || msg.message?.extendedTextMessage?.text
-        || msg.message?.imageMessage?.caption
-        || msg.message?.videoMessage?.caption
-        || '';
-      msgCache.set(msg.key.id, {
-        text,
-        sender: msg.key.participant || msg.key.remoteJid,
-        jid:    msg.key.remoteJid,
-        time:   (msg.messageTimestamp || Date.now() / 1000) * 1000,
-      });
-      // Garder seulement les 200 derniers messages
-      if (msgCache.size > 200) {
-        const firstKey = msgCache.keys().next().value;
-        msgCache.delete(firstKey);
-      }
-
-      // Détecter suppression
-      if (msg.message?.protocolMessage?.type === 0) {
-        const deletedId  = msg.message.protocolMessage.key?.id;
-        const cachedMsg  = msgCache.get(deletedId);
-        const remoteJid  = msg.key.remoteJid;
-        savedeleted.set(remoteJid, {
-          text:   cachedMsg?.text || '(média ou message non textuel)',
-          sender: cachedMsg?.sender || msg.key.participant || remoteJid,
-          time:   cachedMsg?.time || Date.now(),
-        });
-        logger.info(`[ANTI-DELETE] Message récupéré dans ${remoteJid}`);
-      }
-    }
-  }
-});
-  // ═══════════════════════════════════════════════════════════════════════════
-  // 8. MESSAGES SUPPRIMÉS (réaction ou log)
-  // ═══════════════════════════════════════════════════════════════════════════
-  sock.ev.on('messages.delete', (item) => {
-    try {
-      if ('keys' in item) {
-        for (const key of item.keys) {
-          logger.info(`[MSG DELETED] Message supprimé dans ${key.remoteJid} — id: ${key.id}`);
-          // Tenter de récupérer le message dans le cache (prise en charge des cas
-          // où la suppression n'est pas fournie via protocolMessage dans messages.upsert)
-          try {
-            const cached = msgCache.get(key.id);
-            if (cached) {
-              savedeleted.set(key.remoteJid, {
-                text:   cached.text || '(média ou message non textuel)',
-                sender: cached.sender || key.participant || key.remoteJid,
-                time:   cached.time || Date.now(),
-              });
-              logger.info(`[ANTI-DELETE] Message récupéré depuis le cache pour ${key.remoteJid}`);
-            } else {
-              logger.warn(`[ANTI-DELETE] Aucun message en cache pour id ${key.id} dans ${key.remoteJid}`);
-            }
-          } catch (e) {
-            logger.warn('[messages.delete] Erreur lors de la récupération en cache : ' + (e && e.message));
-          }
-        }
-      }
-    } catch (err) {
-      logger.error('[messages.delete] Erreur :', err.message);
-    }
-  });
 
   // ═══════════════════════════════════════════════════════════════════════════
   // 9. MESSAGES MIS À JOUR (réactions, statuts de lecture, éditions)
